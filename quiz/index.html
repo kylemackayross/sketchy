@@ -157,6 +157,24 @@ body.padmode{overflow:hidden;height:100svh}
 .ptimer{height:8px;background:rgba(0,0,0,.3);border-radius:99px;overflow:hidden}
 .ptimer i{display:block;height:100%;background:var(--sun);width:100%}
 @media (prefers-reduced-motion:reduce){.pod .delta{animation:none}.hostsvg .eyes{animation:none}}
+/* ---------- 3D studio ---------- */
+#studio{position:fixed;inset:0;width:100vw;height:100vh;display:none;z-index:0}
+body.three #studio{display:block}
+body.three #tv{position:relative;z-index:1}
+body.three .tvtop .logo{display:none}
+body.three #tvHost,body.three #tvCo{visibility:hidden}
+body.three #bubble,body.three #bubble2{position:fixed;left:0;top:0;margin:0;width:max-content;max-width:25vw;z-index:6;box-shadow:0 .6vw 2vw rgba(0,0,0,.45)}
+body.three #podiums{visibility:hidden;min-height:27vh}
+body.three #timer{background:transparent}
+body.three .qr{width:10.5vw;height:10.5vw}body.three .codebig{font-size:5.2vw}body.three .sub{font-size:1.55vw}body.three .tvbtns{margin-top:1.1vw}body.three .big{font-size:4.2vw}body.three .joinbox{gap:2vw}
+body.three .qtext{font-size:2.5vw;margin-bottom:1.2vw}body.three .ans{min-height:4.4vw;font-size:1.7vw;padding:.7vw 1vw}body.three .ans .k{width:3vw;height:3vw;font-size:1.4vw}body.three .answers{gap:.9vw}
+body.three .tvtop{min-height:3.4vw}body.three #timer i{box-shadow:0 0 1vw var(--sun)}
+body.three #stage{align-self:center;background:rgba(2,12,20,.76);border-radius:1.8vw;padding:1.5vw 2vw;box-shadow:0 0 0 .2vw rgba(255,255,255,.12),0 1.5vw 4vw rgba(0,0,0,.55)}
+body.three .rank{gap:.5vw}body.three .rank .r .bar{height:2.5vw}
+body.three #tvJoin,body.three #mute,body.three #view3d{background:rgba(0,0,0,.55)}
+#view3d{background:rgba(0,0,0,.28);color:#fff;border:0;border-radius:1vw;padding:.7vw 1vw;font-weight:900;font-size:1.1vw}
+.delta3{position:fixed;left:0;top:0;z-index:7;font:2.6vw/1 var(--disp);pointer-events:none;text-shadow:0 .25vw 0 rgba(0,0,0,.6);animation:pop3 2.4s ease forwards;white-space:nowrap}
+@keyframes pop3{0%{opacity:0;margin-top:1.5vw}15%{opacity:1;margin-top:0}80%{opacity:1}100%{opacity:0;margin-top:-3vw}}
 </style>
 </head>
 <body>
@@ -176,12 +194,14 @@ body.padmode{overflow:hidden;height:100svh}
   <p class="hint" style="text-align:center;margin-top:18px"><a href="../" style="color:var(--sun)">Play Sketchy, the drawing game, instead</a></p>
 </section>
 
+<canvas id="studio" aria-hidden="true"></canvas>
 <section id="tv" hidden>
   <header class="tvtop">
     <h1 class="logo">Hot Button</h1>
     <div id="tvRound"></div>
     <span class="grow"></span>
     <div id="tvJoin">Room <b id="tvCode"></b></div>
+    <button id="view3d" type="button">3D: on</button>
     <button id="mute" type="button">Sound: on</button>
   </header>
   <div class="tvmain">
@@ -192,6 +212,7 @@ body.padmode{overflow:hidden;height:100svh}
   <div id="timer"><i></i></div>
   <div id="podiums"></div>
   <canvas id="confetti"></canvas>
+  <div id="fx"></div>
 </section>
 
 <section id="pad" hidden>
@@ -203,10 +224,10 @@ body.padmode{overflow:hidden;height:100svh}
 
 <script src="../vendor/mqtt.min.js"></script>
 <script src="../vendor/qrcode.js"></script>
-<script src="relay.js?v=3"></script>
-<script src="questions.js?v=3"></script>
-<script src="common.js?v=3"></script>
-<script src="tv.js?v=3"></script>
-<script src="pad.js?v=3"></script>
+<script src="relay.js?v=10"></script>
+<script src="questions.js?v=10"></script>
+<script src="common.js?v=10"></script>
+<script src="tv.js?v=10"></script>
+<script src="pad.js?v=10"></script>
 </body>
 </html>

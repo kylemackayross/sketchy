@@ -114,48 +114,80 @@
     wrong: function () { tone(196, 0.25, 'square', 0.15); tone(147, 0.45, 'square', 0.15, 0.2); },
     tick: function () { tone(1200, 0.04, 'square', 0.05); },
     fanfare: function () { [523, 659, 784, 1047, 784, 1047].forEach(function (f, i) { tone(f, i === 5 ? 0.7 : 0.16, 'triangle', 0.22, i * 0.13); }); },
-    whoosh: function () { tone(300, 0.5, 'sawtooth', 0.07, 0, 1200); }
+    whoosh: function () { tone(300, 0.5, 'sawtooth', 0.07, 0, 1200); },
+    applause: function (secs) {
+      var a = audio(); if (!a || muted) return;
+      secs = secs || 2.5;
+      var key = 'ap' + secs, buf = clapCache[key];
+      if (!buf) {
+        var n = Math.floor(a.sampleRate * secs); buf = a.createBuffer(1, n, a.sampleRate); var d = buf.getChannelData(0), len = Math.floor(a.sampleRate * .05);
+        for (var c = 0, claps = Math.floor(secs * 70); c < claps; c++) { var st = Math.floor(Math.random() * (n - len)), amp = .3 + Math.random() * .7; for (var k = 0; k < len; k++) d[st + k] += (Math.random() * 2 - 1) * amp * Math.exp(-k / (a.sampleRate * .006)); }
+        for (var i = 0; i < n; i++) { var f = i / n; d[i] *= Math.min(1, f * 6) * Math.min(1, (1 - f) * 2.2) * .22; }
+        clapCache[key] = buf;
+      }
+      var src = a.createBufferSource(); src.buffer = buf;
+      var bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1700; bp.Q.value = .6;
+      src.connect(bp); bp.connect(a.destination); src.start();
+    }
   };
+  var clapCache = {};
 
   /* ---------- Rex and Vivi's voices ---------- */
   var voices = { rex: null, vivi: null };
-  var FEM = /female|zira|hazel|susan|samantha|karen|moira|tessa|serena|libby|sonia|natasha|aria|jenny|kate|fiona|victoria|allison|ava|emma|olivia|catherine|martha|leah/i;
-  var MALE = /\b(male|daniel|david|george|guy|ryan|arthur|fred|james|thomas|mark|aaron|rishi|oliver|william|brian|eric|tom)\b/i;
+  var FEM = /female|zira|hazel|susan|samantha|karen|moira|tessa|serena|libby|sonia|maisie|natasha|aria|jenny|michelle|kate|fiona|victoria|allison|ava|emma|olivia|catherine|martha|leah|clara|sara|nancy|jane/i;
+  var MALE = /\b(male|daniel|david|george|guy|ryan|arthur|fred|james|thomas|mark|aaron|rishi|oliver|william|brian|eric|tom|andrew|christopher|davis|roger|steffan|connor|liam|tony|jason|alfie|elliot|ethan|noah)\b/i;
+  // best voice first: natural/neural voices, then Google's, with a showbiz British or Aussie accent if there is one
+  function rank(v, fem) {
+    var n = v.name, s = 0;
+    if (/natural|neural|online|premium|enhanced/i.test(n)) s += 50;
+    if (/google/i.test(n)) s += 20;
+    if (/GB|AU|ZA|IE|NZ/i.test(v.lang)) s += 8;
+    var isF = FEM.test(n), isM = MALE.test(n) && !/female/i.test(n);
+    if (fem ? isF : isM) s += 30; if (fem ? isM : isF) s -= 40;
+    return s;
+  }
   function pickVoice() {
     var vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
     var en = vs.filter(function (v) { return /^en/i.test(v.lang); });
-    voices.rex = en.find(function (v) { return MALE.test(v.name) && !/female/i.test(v.name) && /GB|AU|ZA/.test(v.lang); }) ||
-      en.find(function (v) { return MALE.test(v.name) && !/female/i.test(v.name); }) || en.find(function (v) { return /GB|AU|ZA/.test(v.lang); }) || en[0] || null;
-    voices.vivi = en.find(function (v) { return FEM.test(v.name) && /GB|AU|ZA/.test(v.lang); }) || en.find(function (v) { return FEM.test(v.name); }) ||
-      en.find(function (v) { return v !== voices.rex; }) || voices.rex;
+    if (!en.length) { voices.rex = voices.vivi = null; return; }
+    function best(fem, not) { return en.filter(function (v) { return v !== not; }).sort(function (a, b) { return rank(b, fem) - rank(a, fem); })[0] || null; }
+    voices.rex = best(false); voices.vivi = best(true, voices.rex) || voices.rex;
   }
+  function natural(v) { return v && /natural|neural|online|premium|enhanced/i.test(v.name); }
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
   var talkIv = null;
-  function mouth(who, on) {
+  function mouth(who, on, text, rate) {
     clearInterval(talkIv);
     ['tvHost', 'tvCo'].forEach(function (id) { var e = document.querySelector('#' + id + ' .hostsvg'); if (e) e.classList.remove('open'); });
     var h = document.querySelector((who === 'vivi' ? '#tvCo' : '#tvHost') + ' .hostsvg');
     if (on && h) talkIv = setInterval(function () { h.classList.toggle('open'); }, 130);
-    if (HB.studio) HB.studio.talk(on ? who : null);
+    if (HB.studio) { if (on) HB.studio.speak(who, text, rate); else HB.studio.hush(who); }
   }
   function say(text, who) {
     who = who === 'vivi' ? 'vivi' : 'rex';
     $('bubble').textContent = who === 'rex' ? text : '';
     $('bubble2').textContent = who === 'vivi' ? text : '';
-    if (HB.studio) HB.studio.caption(who, text);
     return new Promise(function (res) {
-      var est = Math.min(9000, 900 + text.length * 62), done = false, sk, minEnd = Date.now() + Math.min(6000, 700 + text.length * 42);
+      var est = Math.min(9000, 900 + text.length * 62), done = false, sk, spoke = false, minEnd = Date.now() + Math.min(6000, 700 + text.length * 42);
+      var v = voices[who], rate = who === 'rex' ? 1.07 : 1.08;
       // keep the line up long enough to read, even if the voice finishes early or isn't there
-      function fin() { if (done) return; var w = minEnd - Date.now(); if (w > 60 && !skipNow) { mouth(who, false); setTimeout(fin, w); minEnd = 0; return; } done = true; mouth(who, false); clearInterval(sk); res(); }
+      function fin() {
+        if (done) return;
+        var w = minEnd - Date.now();
+        if (w > 60 && !skipNow) { if (spoke) mouth(who, false); setTimeout(fin, w); minEnd = 0; return; }
+        done = true; mouth(who, false); clearInterval(sk); res();
+      }
       sk = setInterval(function () { if (skipNow) { skipNow = false; minEnd = 0; try { speechSynthesis.cancel(); } catch (e) {} fin(); } }, 100);
-      mouth(who, true);
-      if (!muted && window.speechSynthesis && window.SpeechSynthesisUtterance) {
+      mouth(who, true, text, rate);
+      if (!muted && v && window.speechSynthesis && window.SpeechSynthesisUtterance) {
         try {
           speechSynthesis.cancel();
-          var u = new SpeechSynthesisUtterance(text), v = voices[who];
-          if (v) u.voice = v;
-          u.rate = who === 'rex' ? 1.07 : 1.08;
-          u.pitch = who === 'rex' ? 0.8 : (voices.vivi === voices.rex ? 1.45 : 1.15);
+          var u = new SpeechSynthesisUtterance(text);
+          u.voice = v; u.lang = v.lang; u.rate = rate;
+          // neural voices sound best near their natural pitch; robotic ones get pushed further apart
+          u.pitch = who === 'rex' ? (natural(v) ? .92 : .8) : (voices.vivi === voices.rex ? 1.45 : natural(v) ? 1.05 : 1.15);
+          u.onstart = function () { spoke = true; if (HB.studio) HB.studio.speak(who, text, rate); };
+          u.onboundary = function (e) { if (HB.studio && e.name !== 'sentence') HB.studio.boundary(who, e.charIndex); };
           u.onend = fin; u.onerror = fin;
           speechSynthesis.speak(u);
           setTimeout(fin, est + 5000);
@@ -273,7 +305,7 @@
     if (!Object.keys(S.players).length) { HB.toast('Wait for at least one player to join.'); return; }
     running = true; audio();
     Object.keys(S.players).forEach(function (id) { S.players[id].score = 0; });
-    S.winner = null; S.q = null; S.round = null; S.phase = 'intro'; pub(); sfx.fanfare();
+    S.winner = null; S.q = null; S.round = null; S.phase = 'intro'; pub(); sfx.fanfare(); sfx.applause(3.5);
     try {
       await chk(talk(pick(V.intro)));
       var plan = PLAN[S.len] || PLAN.quick;
@@ -330,7 +362,8 @@
     } else if (kind === 'allin') Object.keys(S.players).forEach(function (id) { var st = stake(id); if (st) res[id] = answers[id] && answers[id].c === right ? st : -st; });
     apply(res); revealMap = answers;
     S.correct = right; S.phase = 'reveal'; S.results = res; pub();
-    if (rightIds.length) sfx.right(); else sfx.wrong();
+    if (rightIds.length) { sfx.right(); sfx.applause(rightIds.length >= active().length ? 3 : 2); } else sfx.wrong();
+    if (HB.studio) HB.studio.react(rightIds, Object.keys(S.players));
     var a = ans[right], act = active();
     if (!rightIds.length) line = fill(pick(L.noneRight), { a: a });
     else if (kind === 'melt') line = fill(pick(L.melt), { n: nm(rightIds[0]), p: res[rightIds[0]] });
@@ -358,7 +391,7 @@
       await chk(p2);
       if (buzzAns === right) { winner = b; break; }
       res[b] = (res[b] || 0) - 250; apply((function () { var o = {}; o[b] = -250; return o; })());
-      S.locked.push(b); S.buzzer = null; sfx.wrong(); pub();
+      S.locked.push(b); S.buzzer = null; sfx.wrong(); if (HB.studio) HB.studio.react([], [b]); pub();
       await chk(say(fill(pick(L.buzzWrong), { n: nm(b) })));
       if (chance(0.35)) await chk(say(pick(V.buzzWrong), 'vivi'));
       var a = active();
@@ -368,7 +401,7 @@
     S.open = false; ends = 0;
     if (winner) { res[winner] = (res[winner] || 0) + 750; S.players[winner].score += 750; }
     S.buzzer = winner; S.correct = right; S.phase = 'reveal'; S.results = res; pub();
-    if (winner) sfx.right(); else sfx.wrong();
+    if (winner) { sfx.right(); sfx.applause(2); if (HB.studio) HB.studio.react([winner], []); } else sfx.wrong();
     await chk(say(winner ? fill(pick(L.buzzRight), { n: nm(winner) }) : fill(pick(L.buzzNone), { a: S.q.ans[right] })));
     await chk(sleep(1800));
   }
@@ -383,7 +416,7 @@
   async function finale() {
     var r = standings(), best = S.players[r[0]].score;
     var wins = r.filter(function (id) { return S.players[id].score === best; });
-    S.phase = 'final'; S.winner = wins; S.q = null; pub(); sfx.fanfare(); confetti();
+    S.phase = 'final'; S.winner = wins; S.q = null; pub(); sfx.fanfare(); sfx.applause(5); if (!HB.studio) confetti();
     await talk(wins.length > 1 ? pick(V.winTie) : pick(V.winner), { n: nm(wins[0]), names: names(wins) });
     await sleep(1200);
     await talk(pick(V.bye));
@@ -402,7 +435,9 @@
     $('tvCode').textContent = code;
     $('tvRound').textContent = S.round && ['round', 'question', 'buzz', 'reveal', 'wager', 'scores'].indexOf(S.phase) >= 0 ? S.round.name + ' · round ' + S.round.i + ' of ' + S.round.of : '';
     $('mute').textContent = muted ? 'Sound: off' : 'Sound: on';
+    $('view3d').textContent = HB.store.get('hb-3d') === '0' ? '3D: off' : '3D: on';
     renderStage(); renderPods();
+    if (HB.studio) try { HB.studio.update(S); } catch (e) { console.error(e); }
   }
   function joinUrl() { return location.origin + location.pathname.replace(/index\.html$/, '') + '#' + code; }
   function qr() {
@@ -506,6 +541,11 @@
       newRoom();
     }
   });
+  $('view3d').addEventListener('click', function () {
+    var off = HB.store.get('hb-3d') === '0';
+    if (running && !confirm('Switching 3D on or off restarts the page and ends this game. Continue?')) return;
+    HB.store.set('hb-3d', off ? '1' : '0'); location.reload();
+  });
   $('mute').addEventListener('click', function () { muted = !muted; HB.store.set('hb-muted', muted ? '1' : '0'); if (muted) try { speechSynthesis.cancel(); } catch (e) {} audio(); render(); });
   document.addEventListener('keydown', function (e) {
     if (!S || $('tv').hidden) return;
@@ -531,11 +571,22 @@
     var saved = null; try { saved = JSON.parse(HB.store.get('hb-tv') || 'null'); } catch (e) {}
     if (saved && saved.code && saved.S && Date.now() - saved.t < 6 * 3600e3) {
       code = saved.code; S = saved.S;
-      if (S.phase !== 'final') { S.phase = 'lobby'; S.q = null; S.round = null; }
+      if (S.phase !== 'final') { S.phase = 'lobby'; S.q = null; S.round = null; Object.keys(S.players).forEach(function (id) { S.players[id].score = 0; }); }
       S.open = false; S.buzzer = null;
       Object.keys(S.players).forEach(function (id) { seen[id] = Date.now(); });
     } else { code = newRoomCode(); S = fresh(); }
     connect(); pub(); lobbyLine();
     setInterval(checkAway, 2000);
+    load3D();
+  };
+  function load3D() {
+    if (HB.store.get('hb-3d') === '0') return;
+    function js(src, ok) { var el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = function () { console.warn('3D studio did not load'); }; document.head.appendChild(el); }
+    js('../vendor/three.min.js', function () {
+      js('studio.js?v=10', function () {
+        try { HB.studio = HB.makeStudio && HB.makeStudio($('studio')); } catch (e) { console.error(e); HB.studio = null; }
+        if (HB.studio) { document.body.classList.add('three'); lastStage = ''; render(); }
+      });
+    });
   };
 })();
