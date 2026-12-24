@@ -133,150 +133,322 @@
     function spotLight(c, ang) { var s = new T.SpotLight(c, 0, 0, ang || .3, .6); s.position.set(0, 11, 9); scene.add(s); scene.add(s.target); return s; }
     var rexLight = spotLight(0xfff0d8, .28), viviLight = spotLight(0xfff0d8, .28), focusLight = spotLight(0xffffff, .2);
 
-    /* ---------- Rex Royale ---------- */
-    function lathe(pts, seg) { return new T.LatheGeometry(pts.map(function (p) { return new T.Vector2(p[0], p[1]); }), seg || 36); }
+    /* ---------- the hosts: sculpted faces with lip-sync morphs, real proportions, sequinned clothes ---------- */
+    var envTex = (function () {
+      try {
+        var es = new T.Scene(), tx = canvasTex(512, 256, function (g, w, h) {
+          var bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#4a4060'); bg.addColorStop(.5, '#16122a'); bg.addColorStop(1, '#06050c'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+          g.fillStyle = '#ffffff'; g.fillRect(w * .18, h * .1, w * .16, h * .14); g.fillRect(w * .64, h * .1, w * .16, h * .14);
+          [['#ff2e88', .04], ['#4cf0e0', .44], ['#ffd166', .56], ['#ff2e88', .9]].forEach(function (s) { g.fillStyle = s[0]; g.fillRect(w * s[1], h * .28, w * .03, h * .42); });
+        });
+        es.add(new T.Mesh(new T.SphereGeometry(10, 32, 16), new T.MeshBasicMaterial({ map: tx, side: T.BackSide })));
+        var pm = new T.PMREMGenerator(renderer), rt = pm.fromScene(es, .02); pm.dispose(); return rt.texture;
+      } catch (e) { return null; }
+    })();
+    function shine(root) { if (envTex) root.traverse(function (o) { var m = o.material; if (m && m.isMeshStandardMaterial) { m.envMap = envTex; m.envMapIntensity = m.metalness > .3 ? 1.2 : m.roughness < .3 ? .8 : .4; m.needsUpdate = true; } }); }
+    function lathe(pts, seg) { return new T.LatheGeometry(pts.map(function (p) { return new T.Vector2(p[0], p[1]); }), seg || 40); }
     function radiusAt(pts, y) { for (var i = 1; i < pts.length; i++) if (y <= pts[i][1]) { var a = pts[i - 1], b = pts[i], f = (y - a[1]) / ((b[1] - a[1]) || 1); return a[0] + (b[0] - a[0]) * f; } return pts[pts.length - 1][0]; }
     function glitter(parent, pts, n, y0, y1, zs, color, size) {
       var arr = [];
-      for (var k = 0; k < n; k++) { var y = y0 + Math.random() * (y1 - y0), r = radiusAt(pts, y) + .006, a = Math.random() * Math.PI * 2; arr.push(Math.sin(a) * r, y, Math.cos(a) * r * zs); }
+      for (var k = 0; k < n; k++) { var y = y0 + Math.random() * (y1 - y0), r = radiusAt(pts, y) + .005, a = Math.random() * Math.PI * 2; arr.push(Math.sin(a) * r, y, Math.cos(a) * r * zs); }
       var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(arr, 3));
-      var m = new T.PointsMaterial({ color: color, size: size || .04, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false });
+      var m = new T.PointsMaterial({ color: color, size: size || .03, transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false });
       parent.add(new T.Points(geo, m)); return m;
     }
-    function tube(parent, pts, r, mat) { var c = new T.CatmullRomCurve3(pts.map(function (p) { return new V3(p[0], p[1], p[2]); })); return add(parent, new T.TubeGeometry(c, 24, r, 8, false), mat); }
+    function curve(pts) { return new T.CatmullRomCurve3(pts.map(function (p) { return new V3(p[0], p[1], p[2]); })); }
+    function tube(parent, pts, r, mat, seg, rad) { return add(parent, new T.TubeGeometry(curve(pts), seg || 24, r, rad || 8, false), mat); }
     function limb(parent, x, y, z, r1, l1, r2, l2, m1, m2) {
       var up = new T.Group(); up.position.set(x, y, z); parent.add(up);
-      add(up, hang(cap(r1, l1), l1 / 2 + r1 * .6), m1, 0, 0, 0, .06);
+      add(up, hang(cap(r1, l1), l1 / 2 + r1 * .6), m1);
       var el = new T.Group(); el.position.y = -(l1 + r1 * 1.2); up.add(el);
-      add(el, hang(cap(r2, l2), l2 / 2 + r2 * .6), m2, 0, 0, 0, .06);
+      add(el, hang(cap(r2, l2), l2 / 2 + r2 * .6), m2);
       return { up: up, el: el, hand: -(l2 + r2 * 1.6) };
     }
+    function hand(parent, y, mat, s) {
+      var h = new T.Group(); h.position.y = y; parent.add(h);
+      add(h, sph(.042, 14, 10), mat).scale.set(1, 1.2, .55);
+      for (var f = 0; f < 4; f++) { var fg = add(h, hang(cap(.0105, .042 - Math.abs(f - 1.5) * .006), .028), mat, (f - 1.5) * .02, -.042, .004); fg.rotation.x = -.3; }
+      var th = add(h, hang(cap(.012, .032), .024), mat, s * .034, -.012, .016); th.rotation.z = s * .7;
+      return h;
+    }
+    function smooth(e0, e1, x) { var t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
+    function gauss(d, w) { return Math.exp(-(d * d) / (w * w)); }
+    function sequins(base, hi, lo, rx, ry) {
+      var t = canvasTex(256, 256, function (g, w, h) {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        for (var y = 0, row = 0; y < h + 8; y += 6, row++) for (var x = (row % 2) * 3; x < w + 8; x += 6) {
+          var r = Math.random(); g.fillStyle = r > .94 ? '#ffffff' : r > .62 ? hi : r < .22 ? lo : base;
+          g.beginPath(); g.arc(x, y, 2.7, 0, Math.PI * 2); g.fill();
+        }
+      });
+      t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); return t;
+    }
+    function strands(base, light, dark, vert) {
+      var t = canvasTex(vert ? 256 : 64, vert ? 64 : 256, function (g, w, h) {
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        for (var i = 0; i < 90; i++) { g.fillStyle = Math.random() > .5 ? light : dark; g.globalAlpha = .2 + Math.random() * .3; if (vert) g.fillRect(Math.random() * w, 0, 1 + Math.random() * 1.5, h); else g.fillRect(0, Math.random() * h, w, 1 + Math.random() * 1.5); }
+        g.globalAlpha = 1;
+      });
+      t.wrapS = t.wrapT = T.RepeatWrapping; return t;
+    }
+    function skinMat(c, map) { return new T.MeshStandardMaterial({ color: map ? 0xffffff : c, map: map || null, roughness: .5, metalness: 0, emissive: 0x3a1a0c, emissiveIntensity: .35 }); }
+    function irisTex(c1, c2, ir) {
+      return canvasTex(256, 128, function (g, W, H) {
+        g.fillStyle = '#f3eee6'; g.fillRect(0, 0, W, H);
+        var cx = W * .25, cy = H * .5, gr = g.createRadialGradient(cx, cy, 1, cx, cy, ir);
+        gr.addColorStop(0, '#050505'); gr.addColorStop(.36, '#050505'); gr.addColorStop(.4, c1); gr.addColorStop(.82, c2); gr.addColorStop(1, '#151515');
+        g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, ir, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.14)'; for (var k = 0; k < 44; k++) { var a = k / 44 * Math.PI * 2; g.beginPath(); g.moveTo(cx + Math.cos(a) * ir * .42, cy + Math.sin(a) * ir * .42); g.lineTo(cx + Math.cos(a) * ir * .9, cy + Math.sin(a) * ir * .9); g.stroke(); }
+        g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(cx + ir * .3, cy - ir * .32, Math.max(1.6, ir * .18), 0, Math.PI * 2); g.fill();
+      });
+    }
+    // shape a unit sphere into a face
+    function sculpt(nx, ny, nz, o) {
+      var ax = Math.abs(nx), front = smooth(.45, .9, nz), low = smooth(-.1, -.95, ny);
+      var x = nx * o.w * (1 - o.jawNarrow * low), y = ny, z = nz * (nz > 0 ? o.d : o.back);
+      if (ny > .55) y -= .06 * (ny - .55);
+      if (nz > 0) z += o.chin * smooth(-.6, -.92, ny) * smooth(.3, .9, nz);
+      z -= .05 * low * smooth(.2, -.5, nz);
+      for (var s = -1; s <= 1; s += 2) {
+        var dx = nx - s * o.eyeX;
+        z -= o.socket * gauss(dx, .15) * gauss(ny - o.eyeY, .1) * front;
+        z += o.brow * gauss(dx, .2) * gauss(ny - o.eyeY - .17, .06) * front;
+        z += o.cheek * gauss(nx - s * .43, .13) * gauss(ny + .1, .12) * smooth(.3, .75, nz);
+        x += s * o.cheekW * gauss(nx - s * .6, .2) * gauss(ny + .05, .2);
+      }
+      var bridge = gauss(nx, o.noseW) * smooth(o.eyeY + .02, o.eyeY - .08, ny) * smooth(o.noseTipY - .06, o.noseTipY + .02, ny);
+      z += o.nose * bridge * front * (.5 + .5 * smooth(o.eyeY - .05, o.noseTipY, ny));
+      z += o.nose * .25 * gauss(ax - .075, .03) * gauss(ny - o.noseTipY + .01, .035) * front;
+      var MY = o.mouthY, band = gauss(nx, o.mouthW * .75) * front;
+      z += o.lips * band * (gauss(ny - MY - .04, .03) + 1.2 * gauss(ny - MY + .05, .035));
+      z -= .012 * gauss(nx, .025) * gauss(ny - MY - .11, .03) * front;
+      if (o.dimple) z -= .012 * gauss(nx, .03) * gauss(ny + .82, .05) * front;
+      return [x, y, z];
+    }
+    // skin colour, blush, brows, lips and make-up, painted straight onto the head's texture
+    function faceTex(o) {
+      return canvasTex(1024, 512, function (g, W, H) {
+        function P(nx, ny, nz) { var l = Math.sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l; var th = Math.acos(Math.max(-1, Math.min(1, ny))), ph = Math.atan2(nz, -nx); if (ph < 0) ph += Math.PI * 2; return [ph / (Math.PI * 2) * W, th / Math.PI * H]; }
+        function F(nx, ny) { return P(nx, ny, Math.sqrt(Math.max(.02, 1 - nx * nx - ny * ny))); }
+        function spot(p, r, c, sx) { g.save(); g.translate(p[0], p[1]); g.scale(sx || 1, 1); var gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); }
+        g.fillStyle = o.skin; g.fillRect(0, 0, W, H);
+        var sh = g.createLinearGradient(0, H * .6, 0, H * .85); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(90,35,15,.3)'); g.fillStyle = sh; g.fillRect(0, H * .6, W, H * .4);
+        [-1, 1].forEach(function (s) { spot(F(s * .43, -.14), 48, o.blush, 1.2); });
+        spot(F(0, o.noseTipY), 16, o.nosetip);
+        if (o.stubble) { spot(F(0, o.mouthY - .22), 80, o.stubble, 1.5); spot(F(0, o.mouthY + .08), 40, o.stubble, 1.6); }
+        [-1, 1].forEach(function (s) {
+          if (o.shadow) spot(F(s * o.eyeX, o.eyeY + .08), 26, o.shadow, 1.5);
+          if (o.liner) { var a = F(s * (o.eyeX + .1), o.eyeY + .02), b = F(s * (o.eyeX + .19), o.eyeY + .08); g.strokeStyle = '#111'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+          var p1 = F(s * (o.eyeX - .12), o.eyeY + .16), p2 = F(s * (o.eyeX + .02), o.eyeY + .215), p3 = F(s * (o.eyeX + .15), o.eyeY + .15);
+          g.strokeStyle = o.browC; g.lineWidth = o.browW; g.lineCap = 'round'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.quadraticCurveTo(p2[0], p2[1] - 3, p3[0], p3[1]); g.stroke();
+          var n = F(s * .05, o.noseTipY - .05); g.fillStyle = 'rgba(80,30,18,.7)'; g.beginPath(); g.ellipse(n[0], n[1], 4.5, 2.6, 0, 0, Math.PI * 2); g.fill();
+        });
+        var MY = o.mouthY, L = F(-o.mouthW * .95, MY), R = F(o.mouthW * .95, MY), T1 = F(0, MY + .075), B1 = F(0, MY - .09), mL = F(-o.mouthW * .42, MY + .085), mR = F(o.mouthW * .42, MY + .085), C = F(0, MY);
+        g.fillStyle = o.lip;
+        g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo(mL[0] - 6, mL[1] + 2, mL[0], mL[1]); g.quadraticCurveTo(T1[0], T1[1] - 2, T1[0], T1[1] + 3);
+        g.quadraticCurveTo(T1[0], T1[1] - 2, mR[0], mR[1]); g.quadraticCurveTo(mR[0] + 6, mR[1] + 2, R[0], R[1]); g.quadraticCurveTo(C[0], C[1] + 3, L[0], L[1]); g.fill();
+        g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo(B1[0], B1[1] + 16, R[0], R[1]); g.quadraticCurveTo(C[0], C[1] + 2, L[0], L[1]); g.fill();
+        if (o.gloss) spot([C[0], C[1] + 11], 12, 'rgba(255,255,255,.45)', 2);
+        if (o.mark) { var m = F(-.3, MY + .05); g.fillStyle = '#4a2a20'; g.beginPath(); g.arc(m[0], m[1], 2.4, 0, Math.PI * 2); g.fill(); }
+      });
+    }
+    function makeHead(o) {
+      var R = o.R, g = new T.Group(), rows = 90, cols = 120;
+      // snap the mouth to the middle of a row of faces so it can open as a clean slit
+      var k = Math.round(Math.acos(o.mouthY) / (Math.PI / rows) - .5); o.mouthY = Math.cos((k + .5) * Math.PI / rows);
+      var MY = o.mouthY, geo = new T.SphereGeometry(R, cols, rows), pos = geo.attributes.position, n = pos.count, base = pos.array.slice();
+      var dOpen = new Float32Array(n * 3), dRound = new Float32Array(n * 3), dSmile = new Float32Array(n * 3), pivY = .08, pivZ = -.15;
+      for (var i = 0; i < n; i++) {
+        var l = Math.hypot(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]), nx = base[i * 3] / l, ny = base[i * 3 + 1] / l, nz = base[i * 3 + 2] / l;
+        var p = sculpt(nx, ny, nz, o); pos.setXYZ(i, p[0] * R, p[1] * R, p[2] * R);
+        var front = smooth(-.1, .6, nz);
+        if (ny < MY) {
+          var w = front * (1 - .6 * smooth(o.mouthW * .7, o.mouthW * 1.6, Math.abs(nx))), a = o.jaw * w, py = p[1] - pivY, pz = p[2] - pivZ, ca = Math.cos(a), sa = Math.sin(a);
+          dOpen[i * 3 + 1] = (py * ca - pz * sa + pivY - p[1]) * R; dOpen[i * 3 + 2] = (py * sa + pz * ca + pivZ - p[2]) * R;
+        } else if (ny < MY + .2) dOpen[i * 3 + 1] = .025 * front * gauss(nx, o.mouthW * .9) * smooth(MY + .2, MY, ny) * R;
+        var pk = front * gauss(nx, o.mouthW * 1.1) * gauss(ny - MY, .13);
+        dRound[i * 3] = -p[0] * .35 * pk * R; dRound[i * 3 + 2] = .05 * pk * R; if (ny < MY) dRound[i * 3 + 1] = -.03 * pk * R;
+        var sm = front * gauss(Math.abs(nx) - o.mouthW * .85, .1) * gauss(ny - MY, .1), chk = front * gauss(Math.abs(nx) - .4, .15) * gauss(ny + .1, .13);
+        dSmile[i * 3] = Math.sign(nx) * .02 * sm * R; dSmile[i * 3 + 1] = (.05 * sm + .02 * chk) * R; dSmile[i * 3 + 2] = (-.015 * sm + .02 * chk) * R;
+      }
+      geo.morphAttributes.position = [new T.Float32BufferAttribute(dOpen, 3), new T.Float32BufferAttribute(dRound, 3), new T.Float32BufferAttribute(dSmile, 3)];
+      geo.morphTargetsRelative = true;
+      var idx = geo.index.array, keep = [];
+      for (var t = 0; t < idx.length; t += 3) {
+        var cx = 0, cy = 0, cz = 0;
+        for (var q = 0; q < 3; q++) { var j = idx[t + q] * 3, ll = Math.hypot(base[j], base[j + 1], base[j + 2]) || 1; cx += base[j] / ll / 3; cy += base[j + 1] / ll / 3; cz += base[j + 2] / ll / 3; }
+        var ex = (Math.abs(cx) - o.eyeX) / o.eyeW, ey = (cy - o.eyeY) / (o.eyeH * (1 - .3 * Math.max(0, ex))), eyeHole = cz > .5 && ex * ex + ey * ey < 1;
+        if (!eyeHole && !(Math.abs(cy - MY) < .012 && Math.abs(cx) < o.mouthW * .85 && cz > .5)) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      }
+      geo.setIndex(keep); geo.computeVertexNormals();
+      var face = new T.Mesh(geo, skinMat(null, faceTex(o))); g.add(face);
+      var cav = basic(0x2a0808);
+      add(g, sph(R, 20, 14), cav, 0, MY * R, R * .5).scale.set(.26, .1, .3);
+      var teeth = new T.MeshStandardMaterial({ color: 0xf8f4ea, roughness: .3, side: T.DoubleSide });
+      add(g, new T.CylinderGeometry(R * .38, R * .38, R * .07, 20, 1, true, -.75, 1.5), teeth, 0, MY * R + R * .04, R * .42);
+      var jaw = new T.Group(); jaw.position.set(0, pivY * R, pivZ * R); g.add(jaw);
+      add(jaw, new T.CylinderGeometry(R * .36, R * .36, R * .06, 20, 1, true, -.7, 1.4), teeth, 0, MY * R - R * .05 - pivY * R, R * .4 - pivZ * R);
+      add(jaw, sph(R, 20, 14), cav, 0, MY * R - R * .13 - pivY * R, R * .42 - pivZ * R).scale.set(.25, .15, .28);
+      add(jaw, sph(R * .2, 16, 10), toon(0xc8505a), 0, MY * R - R * .1 - pivY * R, R * .5 - pivZ * R).scale.set(1.1, .35, .8);
+      // eyes with eyelids
+      var eyes = [], lids = [], itex = irisTex(o.iris[0], o.iris[1], o.irisPx), eyeMat = new T.MeshStandardMaterial({ map: itex, roughness: .1 });
+      [-1, 1].forEach(function (s) {
+        var eg = new T.Group(); eg.position.set(s * o.eyeX * o.w * R, o.eyeY * R, o.eyeZ * R); g.add(eg);
+        eyes.push(add(eg, sph(o.eyeR * R, 32, 24), eyeMat));
+        var lid = new T.Group(); eg.add(lid);
+        add(lid, new T.SphereGeometry(o.eyeR * R * 1.06, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), o.lidMat);
+        if (o.lashes) for (var la = 0; la < 7; la++) { var an = (la - 3) / 3 * .95 + s * .1, ls = add(lid, box(R * .012, R * .07, R * .006), basic(0x111111), Math.sin(an) * o.eyeR * R * 1.06, R * .01, Math.cos(an) * o.eyeR * R * 1.06); ls.rotation.set(.75, an, s * (la - 3) * -.12); }
+        lid.rotation.x = -.5; lids.push(lid);
+        var low = add(eg, new T.SphereGeometry(o.eyeR * R * 1.04, 28, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), o.lidMat2); low.rotation.x = .45;
+        add(g, sph(R * .2, 12, 10), o.earMat, s * o.w * R * .97, -.03 * R, -.05 * R).scale.set(.32, .62, .5);
+      });
+      return { g: g, face: face, jaw: jaw, jawAng: o.jaw, eyes: eyes, lids: lids, R: R };
+    }
+
+    /* ---------- Rex Royale ---------- */
     function makeRex() {
-      var g = new T.Group(), skin = toon(0xefb88f), skin2 = toon(0xe09c72), jacket = new T.MeshStandardMaterial({ color: 0xff3d96, roughness: .35, metalness: .3, emissive: 0x7a0d42, emissiveIntensity: .6 }), lapel = new T.MeshStandardMaterial({ color: 0x1a1020, roughness: .2, metalness: .5 }), pants = toon(0x2a2233);
-      var hairM = new T.MeshStandardMaterial({ color: 0x4a2414, roughness: .32, metalness: .12 }), glove = toon(0xffffff), shoe = new T.MeshStandardMaterial({ color: 0x111111, roughness: .2, metalness: .35 }), gold = toon(0xffd166, 0x3a2600);
-      blob(g, .85);
-      var body = new T.Group(); g.add(body);
+      var g = new T.Group(), body = new T.Group(); g.add(body); blob(g, .7);
+      var skin = skinMat(0xefb894), hairT = strands('#3d1f10', '#7a4a2a', '#1c0d06', true); hairT.repeat.set(6, 1);
+      var hairM = new T.MeshStandardMaterial({ color: 0xffffff, map: hairT, roughness: .26, metalness: .12, side: T.DoubleSide });
+      var jacket = new T.MeshStandardMaterial({ map: sequins('#ff2e88', '#ff9cc8', '#b0105a', 14, 7), roughness: .26, metalness: .55, emissive: 0x5a0a30, emissiveIntensity: .4 });
+      var satin = new T.MeshStandardMaterial({ color: 0x15101c, roughness: .18, metalness: .45 }), pants = new T.MeshStandardMaterial({ color: 0x241d2e, roughness: .55 });
+      var shoe = new T.MeshStandardMaterial({ color: 0x0d0d0d, roughness: .15, metalness: .4 }), white = new T.MeshStandardMaterial({ color: 0xf6f6f6, roughness: .5 });
+      var gold = new T.MeshStandardMaterial({ color: 0xffc94a, roughness: .22, metalness: .85, emissive: 0x3a2600, emissiveIntensity: .5 });
       [-1, 1].forEach(function (s) {
-        add(body, cyl(.14, .11, .95, 14), pants, s * .17, .55, 0, .04); add(body, box(.025, .9, .03), lapel, s * .3, .55, 0);
-        var sh = add(body, sph(.13, 16, 12), shoe, s * .17, .08, .09, .06); sh.scale.set(1, .6, 1.7);
+        add(body, cyl(.1, .085, 1.2, 16), pants, s * .12, .68, 0);
+        add(body, box(.012, 1.12, .022), satin, s * .214, .7, 0);
+        add(body, sph(.09, 16, 12), shoe, s * .12, .06, .06).scale.set(1, .6, 1.9);
       });
-      var tp = [[0, .92], [.34, .93], [.4, 1.05], [.37, 1.3], [.42, 1.58], [.52, 1.84], [.5, 1.98], [.3, 2.06], [0, 2.08]];
-      var tg = lathe(tp); tg.translate(0, -1.5, 0);
-      var torso = add(body, tg, jacket, 0, 1.5, 0, .03); torso.scale.z = .78;
-      var sparkle = glitter(body, tp, 240, .95, 2.0, .78, 0xffe9a0, .035);
-      var shirt = new T.Shape(); shirt.moveTo(-.16, 0); shirt.lineTo(.16, 0); shirt.lineTo(0, -.44); shirt.closePath();
-      add(body, new T.ShapeGeometry(shirt), basic(0xffffff), 0, 2.03, .3).rotation.x = -.12;
+      var tp = [[0, 1.16], [.25, 1.17], [.275, 1.3], [.262, 1.5], [.28, 1.7], [.34, 1.92], [.38, 2.03], [.33, 2.12], [.14, 2.17], [0, 2.18]];
+      var tg = lathe(tp); tg.translate(0, -1.67, 0); add(body, tg, jacket, 0, 1.67, 0).scale.z = .64;
+      add(body, new T.CylinderGeometry(.275, .31, .2, 32, 1, true), jacket, 0, 1.08, 0).scale.z = .66;
+      var sparkle = glitter(body, tp, 260, 1.18, 2.1, .64, 0xffe9a0, .025);
+      var sh = new T.Shape(); sh.moveTo(-.1, 0); sh.lineTo(.1, 0); sh.lineTo(0, -.38); sh.closePath();
+      add(body, new T.ShapeGeometry(sh), white, 0, 2.12, .224).rotation.x = -.18;
       [-1, 1].forEach(function (s) {
-        var lp = new T.Shape(); lp.moveTo(s * .14, 0); lp.lineTo(s * .3, -.04); lp.lineTo(s * .02, -.46); lp.lineTo(s * .02, -.42); lp.closePath();
-        add(body, new T.ShapeGeometry(lp), lapel, 0, 2.03, .306).rotation.x = -.12;
-        var t = add(body, new T.ConeGeometry(.085, .18, 4), gold, s * .09, 2.0, .335); t.rotation.z = -s * Math.PI / 2;
-        add(body, sph(.15, 16, 12), jacket, s * .5, 1.87, 0, .06);
+        var lp = new T.Shape(); lp.moveTo(s * .09, 0); lp.lineTo(s * .2, -.03); lp.lineTo(s * .015, -.4); lp.lineTo(s * .012, -.36); lp.closePath();
+        add(body, new T.ShapeGeometry(lp), satin, 0, 2.12, .229).rotation.x = -.18;
+        var bt = add(body, new T.ConeGeometry(.045, .1, 4), gold, s * .05, 2.1, .245); bt.rotation.z = -s * Math.PI / 2; bt.scale.z = .5;
+        add(body, sph(.09, 16, 12), jacket, s * .35, 2.03, 0).scale.set(1.25, .75, .9);
       });
-      add(body, sph(.045), toon(0xf4a300), 0, 2.0, .345);
-      add(body, sph(.03), gold, 0, 1.5, .33); add(body, sph(.03), gold, 0, 1.36, .31);
-      var pk = new T.Shape(); pk.moveTo(-.07, 0); pk.lineTo(.07, 0); pk.lineTo(.03, .07); pk.lineTo(0, .03); pk.lineTo(-.03, .08); pk.closePath();
-      add(body, new T.ShapeGeometry(pk), basic(0xffd166), .24, 1.72, .345).rotation.y = .5;
-      add(body, cyl(.13, .14, .2, 14), skin, 0, 2.12, 0);
-      // head
-      var head = new T.Group(); head.position.set(0, 2.56, 0); body.add(head);
-      add(head, sph(.4, 32, 24), skin, 0, 0, 0, .05).scale.set(.95, 1, .95);
-      var jaw = add(head, sph(.33, 28, 20), skin, 0, -.17, .06, .05); jaw.scale.set(1.05, .75, .95);
-      [-1, 1].forEach(function (s) { add(head, sph(.09), skin, s * .38, 0, 0).scale.set(.6, 1, .8); });
-      add(head, sph(.085), skin2, 0, -.05, .39).scale.set(1, 1.1, 1.25);
-      var eyes = new T.Group(); eyes.position.y = .08; head.add(eyes);
-      var brows = [];
+      add(body, sph(.022), gold, 0, 2.1, .25); add(body, sph(.016), gold, 0, 1.68, .2); add(body, sph(.016), gold, 0, 1.56, .19);
+      var pk = new T.Shape(); pk.moveTo(-.05, 0); pk.lineTo(.05, 0); pk.lineTo(.02, .05); pk.lineTo(0, .02); pk.lineTo(-.02, .055); pk.closePath();
+      add(body, new T.ShapeGeometry(pk), gold, .17, 1.86, .215).rotation.y = .5;
+      add(body, cyl(.07, .08, .22, 16), skin, 0, 2.22, 0);
+      var collar = add(body, new T.TorusGeometry(.07, .018, 8, 20), white, 0, 2.17, .01); collar.rotation.x = Math.PI / 2;
+      // the head
+      var head = new T.Group(); head.position.set(0, 2.42, 0); body.add(head);
+      var H = makeHead({ R: .22, w: .84, d: .95, back: 1.02, jawNarrow: .12, chin: .07, dimple: true, eyeX: .33, eyeY: .1, socket: .07, brow: .06, cheek: .03, cheekW: .02, noseW: .075, nose: .24, noseTipY: -.2, mouthY: -.43, mouthW: .25, lips: .03, jaw: .28, eyeZ: .65, eyeR: .2, eyeW: .15, eyeH: .068, irisPx: 12,
+        iris: ['#8a5a32', '#3a2212'], skin: '#efb894', blush: 'rgba(225,95,75,.28)', nosetip: 'rgba(225,105,85,.25)', stubble: 'rgba(70,45,35,.16)', browC: '#2e170b', browW: 9, lip: '#c07462',
+        lidMat: skin, lidMat2: skin, earMat: skin });
+      head.add(H.g);
+      // glossy pompadour
+      var hg = new T.SphereGeometry(.22 * 1.07, 96, 64), hp = hg.attributes.position, hb = hp.array.slice();
+      for (var i = 0; i < hp.count; i++) {
+        var l = Math.hypot(hb[i * 3], hb[i * 3 + 1], hb[i * 3 + 2]), nx = hb[i * 3] / l, ny = hb[i * 3 + 1] / l, nz = hb[i * 3 + 2] / l;
+        var lift = smooth(.2, .9, ny) * smooth(-.4, .8, nz), x = nx * .9 * (1 + .06 * lift), y = ny + .45 * lift + .06 * smooth(0, .9, ny), z = nz * (nz > 0 ? 1 : 1.06) + .3 * smooth(.4, .95, ny) * smooth(0, .9, nz);
+        hp.setXYZ(i, x * .235, y * .235, z * .235);
+      }
+      var hi = hg.index.array, hk = [];
+      for (var t = 0; t < hi.length; t += 3) {
+        var cx = 0, cy = 0, cz = 0;
+        for (var q = 0; q < 3; q++) { var j = hi[t + q] * 3, ll = Math.hypot(hb[j], hb[j + 1], hb[j + 2]); cx += hb[j] / ll / 3; cy += hb[j + 1] / ll / 3; cz += hb[j + 2] / ll / 3; }
+        var ok = cz > .35 ? cy > .44 + .1 * (1 - cz) : cz > -.25 ? (cy > .06 || (Math.abs(cx) > .82 && cy > -.32 && cz > 0)) : cy > -.5;
+        if (ok) hk.push(hi[t], hi[t + 1], hi[t + 2]);
+      }
+      hg.setIndex(hk); hg.computeVertexNormals(); head.add(new T.Mesh(hg, hairM));
+      var roll = add(head, sph(.22, 40, 30), hairM, 0, .2, .055); roll.scale.set(.8, .4, .72); roll.rotation.x = -.38;
+      var crest = add(head, sph(.22, 40, 30), hairM, .01, .185, .13); crest.scale.set(.62, .3, .45); crest.rotation.set(-.75, 0, -.08);
+      [-1, 1].forEach(function (s) { add(head, box(.02, .085, .05), hairM, s * .18, .0, .03).rotation.z = s * .08; });
+      var stache = new T.MeshStandardMaterial({ color: 0x2e170b, roughness: .35 }), brows = [];
       [-1, 1].forEach(function (s) {
-        add(eyes, sph(.12), basic(0xffffff), s * .15, 0, .31, .08).scale.set(.85, 1.05, .5);
-        add(eyes, sph(.062), basic(0x151515), s * .14, -.01, .365); add(eyes, sph(.022), basic(0xffffff), s * .14 + .025, .02, .405);
-        var br = add(head, box(.2, .07, .07), hairM, s * .15, .26, .34, .06); br.rotation.z = s * -.2; br.userData.y = .26; brows.push(br);
-        tube(head, [[0, -.17, .43], [s * .1, -.2, .43], [s * .2, -.17, .39], [s * .26, -.09, .33], [s * .22, -.05, .31]], .04, hairM);
+        tube(head, [[0, -.072, .207], [s * .035, -.079, .202], [s * .07, -.073, .188], [s * .095, -.05, .162], [s * .086, -.034, .152]], .011, stache, 24, 8);
+        var br = tube(head, [[s * .035, .06, .2], [s * .075, .069, .192], [s * .115, .058, .168]], .011, stache, 12, 6); br.userData.y = 0; brows.push(br);
       });
-      var mouth = new T.Group(); mouth.position.set(0, -.28, .36); head.add(mouth);
-      add(mouth, sph(.14), basic(0x4d1212)).scale.set(1, .55, .35);
-      add(mouth, box(.2, .05, .03), basic(0xffffff), 0, .045, .025);
-      add(mouth, sph(.07), basic(0xff6b7a), 0, -.04, .02).scale.set(1.3, .5, .4);
-      var grin = add(head, new T.TorusGeometry(.13, .02, 6, 18, Math.PI), basic(0x4d1212), 0, -.24, .37); grin.rotation.z = Math.PI;
-      // the quiff
-      add(head, sph(.42, 28, 18), hairM, 0, .1, -.05, .03).scale.set(1.02, .82, 1.04);
-      var q1 = add(head, sph(.25), hairM, .05, .38, .17, .04); q1.scale.set(1.35, .7, 1.1); q1.rotation.z = -.3;
-      var q2 = add(head, sph(.17), hairM, .2, .47, .3, .05); q2.scale.set(1.2, .7, 1); q2.rotation.z = -.4;
-      var q3 = add(head, sph(.2), hairM, -.05, .5, .08, .04); q3.scale.set(1.4, .6, 1.2);
-      var curl = add(head, new T.TorusGeometry(.1, .045, 8, 18, Math.PI * 1.5), hairM, .3, .5, .38); curl.rotation.set(.2, .5, -.6);
-      [-1, 1].forEach(function (s) { add(head, box(.06, .18, .1), hairM, s * .37, -.02, .1); });
-      // arms: the right hand holds the mic
-      var aL = limb(body, .56, 1.88, 0, .11, .3, .1, .28, jacket, jacket), aR = limb(body, -.56, 1.88, 0, .11, .3, .1, .28, jacket, jacket);
-      [aL, aR].forEach(function (a) { add(a.el, cyl(.11, .11, .08, 14), basic(0xffffff), 0, a.hand + .1, 0); add(a.el, sph(.12), glove, 0, a.hand, 0, .06).scale.set(1, 1.1, .8); add(a.el, sph(.05), glove, .08, a.hand + .05, .06); });
-      var mic = new T.Group(); mic.position.set(0, aR.hand, .07); aR.el.add(mic);
-      add(mic, cyl(.035, .028, .36, 12), toon(0x222222), 0, .14, 0); add(mic, sph(.08), new T.MeshStandardMaterial({ color: 0xc9d1d0, roughness: .25, metalness: .8 }), 0, .34, 0, .06);
-      add(mic, box(.12, .09, .12), jacket, 0, .2, 0);
-      var glint = glow(head, .1, -.22, .48, .35, 0xffffff); glint.visible = false;
-      var anchor = new T.Object3D(); anchor.position.set(0, 3.25, 0); g.add(anchor);
-      return { g: g, glint: glint, body: body, head: head, eyes: eyes, mouth: mouth, grin: grin, jaw: jaw, brows: brows, aL: aL, aR: aR, mic: mic, anchor: anchor, sparkle: sparkle, ph: 0, yaw: 0, open: 0 };
+      // arms: right hand holds the mic, left hand on the hip
+      var aL = limb(body, .39, 2.03, 0, .055, .3, .048, .28, jacket, jacket), aR = limb(body, -.39, 2.03, 0, .055, .3, .048, .28, jacket, jacket);
+      [[aL, 1], [aR, -1]].forEach(function (a) { add(a[0].el, cyl(.05, .05, .045, 14), white, 0, a[0].hand + .045, 0); hand(a[0].el, a[0].hand + .01, skin, a[1]); });
+      var mic = new T.Group(); mic.position.set(0, aR.hand - .01, .04); aR.el.add(mic);
+      add(mic, cyl(.02, .016, .22, 12), new T.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .3, metalness: .5 }), 0, .08, 0);
+      add(mic, sph(.045, 16, 12), new T.MeshStandardMaterial({ color: 0xc9d1d0, roughness: .25, metalness: .85 }), 0, .21, 0);
+      add(mic, box(.07, .05, .07), jacket, 0, .14, 0);
+      var glint = glow(head, .03, -.095, .25, .15, 0xffffff); glint.visible = false;
+      var anchor = new T.Object3D(); anchor.position.set(0, 2.95, 0); g.add(anchor);
+      return { g: g, body: body, head: head, H: H, brows: brows, aL: aL, aR: aR, mic: mic, glint: glint, anchor: anchor, sparkle: sparkle, ph: 0, yaw: 0, open: 0, round: 0, smile: .6 };
     }
 
     /* ---------- Vivi Velvet ---------- */
     function makeVivi() {
-      var g = new T.Group(), skin = toon(0xf5c9a6), skin2 = toon(0xe9b08e), gown = new T.MeshStandardMaterial({ color: 0x2246d6, roughness: .3, metalness: .42, emissive: 0x0b1a6e, emissiveIntensity: .45 }), glove = toon(0xffffff), gold = toon(0xffd166, 0x3a2600);
-      var hairM = new T.MeshStandardMaterial({ color: 0xf8c84e, roughness: .34, metalness: .05, emissive: 0x6a4500, emissiveIntensity: .55 }), hairHi = new T.MeshStandardMaterial({ color: 0xffe08a, roughness: .3, metalness: .05 });
-      blob(g, .85);
-      var body = new T.Group(); g.add(body);
-      var dp = [[0, 0], [.8, 0], [.72, .1], [.5, .36], [.34, .7], [.32, .9], [.36, 1.1], [.33, 1.26], [.235, 1.42], [.26, 1.58], [.3, 1.72], [.285, 1.86], [0, 1.9]];
-      var dg = lathe(dp); dg.translate(0, -.95, 0);
-      add(body, dg, gown, 0, .95, 0, .025).scale.z = .85;
-      var belt = add(body, new T.TorusGeometry(.24, .026, 8, 28), gold, 0, 1.42, 0); belt.rotation.x = Math.PI / 2; belt.scale.y = .85;
-      var brooch = add(body, new T.OctahedronGeometry(.05), basic(0xffffff), .1, 1.43, .2); brooch.scale.set(1, 1.3, .6);
-      var sparkle = glitter(body, dp, 380, .02, 1.85, .85, 0xffffff, .04);
-      add(body, sph(.3, 24, 16), skin, 0, 1.92, 0).scale.set(1.1, .42, .7);
-      add(body, cyl(.085, .1, .26, 12), skin, 0, 2.08, 0);
-      for (var pq = 0; pq < 13; pq++) { var pa = Math.PI * (.1 + pq * .0625); add(body, sph(.02, 8, 6), basic(0xfff8ee), Math.cos(pa) * .13, 2.02 - Math.sin(pa) * .09, .09 + Math.sin(pa) * .03); }
-      // long hair behind the shoulders
-      var back = add(body, hang(cap(.3, .7), .3), hairM, 0, 2.38, -.2, .03); back.scale.set(1.2, 1, .55);
-      var head = new T.Group(); head.position.set(0, 2.43, 0); body.add(head);
-      add(head, sph(.36, 32, 24), skin, 0, 0, 0, .05).scale.set(.92, 1, .95);
-      var jaw = add(head, sph(.27, 28, 20), skin, 0, -.13, .05, .05); jaw.scale.set(1, .75, .95);
-      add(head, sph(.05), skin2, 0, -.05, .35).scale.set(.9, 1, 1.2);
-      var eyes = new T.Group(); eyes.position.y = .04; head.add(eyes);
-      var brows = [];
+      var g = new T.Group(), body = new T.Group(); g.add(body); blob(g, .75);
+      var skin = skinMat(0xf1c3a3), shadowLid = skinMat(0xc995bd);
+      var gown = new T.MeshStandardMaterial({ map: sequins('#2246d6', '#86a8ff', '#0f2a8a', 18, 12), roughness: .24, metalness: .58, emissive: 0x0b1a6e, emissiveIntensity: .42 });
+      var glove = new T.MeshStandardMaterial({ color: 0xfbfbfb, roughness: .32, metalness: .05 }), silver = new T.MeshStandardMaterial({ color: 0xeef6ff, roughness: .1, metalness: .9, emissive: 0x334455 });
+      var gold = new T.MeshStandardMaterial({ color: 0xffc94a, roughness: .22, metalness: .85, emissive: 0x3a2600, emissiveIntensity: .5 });
+      var dp = [[0, 0], [.74, 0], [.64, .1], [.44, .38], [.3, .74], [.27, .96], [.3, 1.16], [.28, 1.3], [.195, 1.47], [.215, 1.62], [.245, 1.76], [.23, 1.88], [0, 1.9]];
+      var dg = lathe(dp, 48); dg.translate(0, -.95, 0); add(body, dg, gown, 0, .95, 0).scale.z = .72;
+      var sparkle = glitter(body, dp, 520, .02, 1.86, .72, 0xffffff, .028);
+      var belt = add(body, new T.TorusGeometry(.198, .016, 8, 32), gold, 0, 1.47, 0); belt.rotation.x = Math.PI / 2; belt.scale.y = .72;
+      add(body, new T.OctahedronGeometry(.032), silver, .07, 1.47, .148).scale.set(1, 1.3, .6);
+      add(body, sph(.2, 28, 16), skin, 0, 1.92, 0).scale.set(1.25, .3, .62);
       [-1, 1].forEach(function (s) {
-        add(eyes, sph(.115, 20, 12), basic(0xc77dff), s * .13, .055, .27).scale.set(.95, .62, .5);
-        add(eyes, sph(.105), basic(0xffffff), s * .13, 0, .29, .07).scale.set(.95, .88, .5);
-        var wing = add(eyes, box(.2, .018, .02), basic(0x111111), s * .15, .075, .315); wing.rotation.z = s * -.28;
-        add(eyes, sph(.065), basic(0x2f7fe0), s * .125, -.01, .335); add(eyes, sph(.034), basic(0x0d0d0d), s * .125, -.01, .36); add(eyes, sph(.017), basic(0xffffff), s * .125 + .022, .02, .385);
-        for (var l = 0; l < 5; l++) { var la = add(eyes, box(.016, .09, .012), basic(0x111111), s * (.15 + l * .03), .1 - l * .022, .3); la.rotation.z = s * (-.25 - l * .32); }
-        var br = tube(head, [[s * .06, .17, .33], [s * .13, .21, .33], [s * .21, .18, .29]], .017, toon(0xb07a2a)); br.userData.y = 0; brows.push(br);
-        var bl = add(head, sph(.07), new T.MeshBasicMaterial({ color: 0xff9ab0, transparent: true, opacity: .7 }), s * .2, -.11, .29); bl.scale.set(1, .55, .25);
-        add(head, sph(.022), basic(0xffffff), s * .32, -.2, .02); var dia = add(head, new T.OctahedronGeometry(.045), basic(0xe8f6ff), s * .32, -.27, .02); dia.scale.y = 1.4;
+        add(body, sph(.05, 16, 12), skin, s * .235, 1.945, 0).scale.set(1.15, .9, 1);
+        tube(body, [[s * .11, 1.87, .155], [s * .19, 1.985, .05], [s * .19, 1.975, -.08], [s * .11, 1.86, -.14]], .007, silver, 16, 6);
       });
-      var mouth = new T.Group(); mouth.position.set(0, -.2, .31); head.add(mouth);
-      var inner = add(mouth, sph(.075), basic(0x4a0f14), 0, -.01, -.005); inner.scale.set(1, .5, .3);
-      add(mouth, box(.1, .025, .02), basic(0xffffff), 0, .018, .012);
-      var lipM = new T.MeshStandardMaterial({ color: 0xd0104c, roughness: .15, metalness: .1, emissive: 0x3a0010 });
-      var upLip = add(mouth, sph(.07), lipM, 0, .022, .01); upLip.scale.set(1.25, .36, .5);
-      var loLip = add(mouth, sph(.075), lipM, 0, -.025, .012); loLip.scale.set(1.15, .48, .5);
-      add(head, sph(.012), basic(0x3a1f1f), -.15, -.17, .3);
-      // voluminous golden waves
-      add(head, sph(.43, 28, 20), hairM, 0, .08, -.1, .03).scale.set(1.12, 1.08, 1);
-      [-1, 1].forEach(function (s) {
-        for (var w = 0; w < 5; w++) { var r = .15 - w * .012; add(head, sph(r, 18, 14), hairM, s * (.33 + (w % 2) * .05 + w * .01), -.05 - w * .17, .02 - w * .025, .05); }
-      });
-      var fr = add(head, sph(.32), hairM, -.08, .22, .13, .04); fr.scale.set(1.2, .48, .85); fr.rotation.z = .4;
-      var swoop = add(head, new T.TorusGeometry(.2, .085, 12, 28, Math.PI * 1.1), hairM, -.12, .16, .2, .05); swoop.rotation.set(-.25, .15, .55);
-      for (var cw = 0; cw < 6; cw++) add(head, sph(.13 - cw * .008, 18, 14), hairM, -.36 + (cw % 2) * .06, -.2 - cw * .15, .12 + cw * .025, .05);
-      var fr2 = add(head, sph(.2), hairM, .19, .2, .18, .05); fr2.scale.set(1.2, .45, .7); fr2.rotation.z = -.5;
-      var hl = add(head, new T.TorusGeometry(.22, .025, 8, 24, Math.PI * .7), hairHi, -.05, .18, .22); hl.rotation.set(-.3, 0, .9);
-      var star = add(head, new T.OctahedronGeometry(.065), basic(0xffffff), .28, .27, .2); star.rotation.z = .5;
-      // arms in long white gloves; the left hand holds the scorecards
-      var aL = limb(body, .37, 1.93, 0, .07, .28, .068, .26, skin, glove), aR = limb(body, -.37, 1.93, 0, .07, .28, .068, .26, skin, glove);
-      [aL, aR].forEach(function (a) { add(a.el, sph(.075), glove, 0, a.hand + .02, 0, .06).scale.set(1, 1.15, .8); });
-      var brace = add(aR.el, new T.TorusGeometry(.075, .015, 6, 18), basic(0xe8f6ff), 0, aR.hand + .12, 0); brace.rotation.x = Math.PI / 2;
+      add(body, cyl(.056, .064, .24, 16), skin, 0, 2.05, 0);
+      for (var pq = 0; pq < 15; pq++) { var pa = Math.PI * (.12 + pq * .054); add(body, sph(.011, 8, 6), new T.MeshStandardMaterial({ color: 0xfffaf0, roughness: .2 }), Math.cos(pa) * .075, 2.0 - Math.sin(pa) * .055, .05 + Math.sin(pa) * .03); }
+      // the head
+      var head = new T.Group(); head.position.set(0, 2.32, 0); head.scale.y = .95; body.add(head);
+      var H = makeHead({ R: .205, w: .8, d: .93, back: 1.0, jawNarrow: .22, chin: .03, eyeX: .35, eyeY: .06, socket: .045, brow: .025, cheek: .04, cheekW: .015, noseW: .06, nose: .17, noseTipY: -.21, mouthY: -.44, mouthW: .22, lips: .05, jaw: .24, eyeZ: .64, eyeR: .21, eyeW: .165, eyeH: .08, irisPx: 13,
+        iris: ['#5fb0ff', '#1d4fa8'], skin: '#f1c3a3', blush: 'rgba(235,95,115,.42)', nosetip: 'rgba(240,125,115,.15)', browC: '#8a5a2a', browW: 6, lip: '#c8103e', shadow: 'rgba(165,95,205,.6)', liner: true, gloss: true, mark: true,
+        lashes: true, lidMat: shadowLid, lidMat2: skin, earMat: skin });
+      head.add(H.g);
+      [-1, 1].forEach(function (s) { add(head, sph(.008, 8, 6), silver, s * .162, -.06, -.01); add(head, new T.OctahedronGeometry(.02), silver, s * .162, -.095, -.01).scale.y = 1.5; });
+      // golden Hollywood waves: a shell for volume, then dozens of wavy locks
+      var hT = strands('#e9b955', '#fbe6a8', '#b48230'); hT.repeat.set(1, 3); var hV = strands('#e2b04c', '#f8dc96', '#a87828', true); hV.repeat.set(8, 1);
+      var mats = [new T.MeshStandardMaterial({ map: hT, roughness: .34, metalness: .08, emissive: 0x5a3800, emissiveIntensity: .25, side: T.DoubleSide }),
+        new T.MeshStandardMaterial({ map: hT, color: 0xffe9b0, roughness: .3, metalness: .06, emissive: 0x5a3800, emissiveIntensity: .3 }),
+        new T.MeshStandardMaterial({ map: hT, color: 0xe0b060, roughness: .42, metalness: .06, emissive: 0x3a2400, emissiveIntensity: .3 })];
+      var R = .205, sg = new T.SphereGeometry(R * 1.1, 80, 60), sp2 = sg.attributes.position, sb = sp2.array.slice();
+      for (var i = 0; i < sp2.count; i++) {
+        var l = Math.hypot(sb[i * 3], sb[i * 3 + 1], sb[i * 3 + 2]), nx = sb[i * 3] / l, ny = sb[i * 3 + 1] / l, nz = sb[i * 3 + 2] / l;
+        var fall = smooth(.05, -.6, ny) * smooth(.45, -.1, nz), x = nx * .92 * (1 + .22 * fall), y = ny - fall * .75 + .1 * smooth(.2, 1, ny), z = nz * (nz > 0 ? .98 : 1.05) - .15 * fall;
+        sp2.setXYZ(i, x * R * 1.1, y * R * 1.1, z * R * 1.1);
+      }
+      var si = sg.index.array, sk = [];
+      for (var t = 0; t < si.length; t += 3) {
+        var cx = 0, cy = 0, cz = 0;
+        for (var q = 0; q < 3; q++) { var j = si[t + q] * 3, ll = Math.hypot(sb[j], sb[j + 1], sb[j + 2]); cx += sb[j] / ll / 3; cy += sb[j + 1] / ll / 3; cz += sb[j + 2] / ll / 3; }
+        if (!(cz > .3 && cy < .48 && Math.abs(cx) < .78) && cy > -.97) sk.push(si[t], si[t + 1], si[t + 2]);
+      }
+      sg.setIndex(sk); sg.computeVertexNormals(); head.add(new T.Mesh(sg, new T.MeshStandardMaterial({ map: hV, roughness: .36, metalness: .06, emissive: 0x5a3800, emissiveIntensity: .22, side: T.DoubleSide })));
+      function lock(pts, r, m) { tube(head, pts, r, mats[m], 48, 7); }
+      for (var k = 0; k < 44; k++) {
+        var a = -2.7 + k / 43 * 5.4; if (Math.abs(a) < .95) continue;
+        var sx = Math.sin(a), sz = Math.cos(a), wv = .085 * R, pts = [[.3 * R, 1.13 * R, .12 * R], [(.15 + sx * .62) * R, 1.03 * R, sz * .64 * R], [sx * 1.05 * R, .42 * R, sz * .98 * R]];
+        for (var jj = 0; jj < 5; jj++) { var out = 1.1 + jj * .06 + (jj % 2 ? .08 : -.02), d2 = (jj % 2 ? 1 : -1) * wv; pts.push([sx * out * R + d2 * sz, -jj * .32 * R, sz * out * .95 * R - d2 * sx]); }
+        pts.push([sx * 1.12 * R, -1.7 * R, sz * R + .07 * R]);
+        lock(pts, R * (.065 + Math.random() * .03), k % 3);
+      }
+      for (var f = 0; f < 7; f++) {
+        var o2 = f * .045 * R;
+        lock([[.3 * R, 1.12 * R - o2, .25 * R], [-.05 * R, .9 * R - o2, .92 * R], [-.62 * R, .62 * R - o2, .78 * R], [-.95 * R, .15 * R - o2, .55 * R], [-1.08 * R, -.45 * R, .45 * R + o2], [-1.04 * R, -1.05 * R, .4 * R], [-1.12 * R, -1.6 * R, .34 * R]], R * .075, f % 3);
+      }
+      for (var e = 0; e < 4; e++) { var o3 = e * .06 * R; lock([[.32 * R, 1.12 * R, .1 * R - o3], [.92 * R, .58 * R - o3, .45 * R], [1.08 * R, -.1 * R, .35 * R], [1.13 * R, -.9 * R, .25 * R], [1.1 * R, -1.55 * R, .22 * R]], R * .075, e % 3); }
+      add(head, new T.OctahedronGeometry(.028), silver, .14, .17, .14).rotation.z = .5;
+      // arms in white satin opera gloves; scorecards in the left hand, right hand on the hip
+      var aL = limb(body, .27, 1.96, 0, .042, .27, .038, .26, skin, glove), aR = limb(body, -.27, 1.96, 0, .042, .27, .038, .26, skin, glove);
+      [[aL, 1], [aR, -1]].forEach(function (a) { add(a[0].el, cyl(.042, .042, .03, 14), glove, 0, .015, 0); hand(a[0].el, a[0].hand + .01, glove, a[1]); });
+      var brace = add(aR.el, new T.TorusGeometry(.045, .009, 6, 18), silver, 0, aR.hand + .07, 0); brace.rotation.x = Math.PI / 2;
       var cardTex = canvasTex(128, 176, function (c, w, h) { c.fillStyle = '#ffd166'; rrect(c, 0, 0, w, h, 14); c.fill(); c.fillStyle = '#fffaf0'; rrect(c, 8, 8, w - 16, h - 16, 10); c.fill(); c.fillStyle = '#ff2e88'; c.font = '64px ' + DISP; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('10', w / 2, h / 2 + 4); });
       var cm = new T.MeshBasicMaterial({ map: cardTex }), cg = toon(0xffd166);
-      var cards = new T.Group(); cards.position.set(0, aL.hand - .02, .08); aL.el.add(cards);
-      add(cards, box(.19, .26, .015), [cg, cg, cg, cg, cm, cm], 0, .12, 0);
-      var anchor = new T.Object3D(); anchor.position.set(0, 3.05, 0); g.add(anchor);
-      return { g: g, body: body, head: head, eyes: eyes, mouth: mouth, inner: inner, upLip: upLip, loLip: loLip, jaw: jaw, brows: brows, aL: aL, aR: aR, cards: cards, anchor: anchor, sparkle: sparkle, ph: 1.7, cardTex: cardTex, yaw: 0, open: 0 };
+      var cards = new T.Group(); cards.position.set(0, aL.hand - .02, .05); aL.el.add(cards);
+      add(cards, box(.12, .17, .01), [cg, cg, cg, cg, cm, cm], 0, .06, 0);
+      var anchor = new T.Object3D(); anchor.position.set(0, 2.8, 0); g.add(anchor);
+      return { g: g, body: body, head: head, H: H, brows: [], aL: aL, aR: aR, cards: cards, anchor: anchor, sparkle: sparkle, ph: 1.7, cardTex: cardTex, yaw: 0, open: 0, round: 0, smile: .6 };
     }
     var rex = makeRex(), vivi = makeVivi(), cardTexRef = vivi.cardTex;
+    shine(rex.g); shine(vivi.g);
+    HB._dbg = { scene: scene, rex: rex, vivi: vivi, cam: cam };
     scene.add(rex.g); scene.add(vivi.g);
 
     /* ---------- lip sync: mouth shapes follow the words being spoken ---------- */
@@ -375,7 +547,7 @@
       vivi.g.position.set(hostX, 0, 2.4); vivi.g.rotation.y = -.42;
       rexLight.position.set(-hostX * .5, 10, 10); rexLight.target.position.set(-hostX, 1.6, 2.4);
       viviLight.position.set(hostX * .5, 10, 10); viviLight.target.position.set(hostX, 1.6, 2.4);
-      rexLight.intensity = viviLight.intensity = .45;
+      rexLight.intensity = viviLight.intensity = .6;
     }
     window.addEventListener('resize', resize); resize();
 
@@ -445,6 +617,7 @@
     var camPos = new V3(0, 2.6, 14), camLook = new V3(0, 3.6, 0), wantPos = new V3(), wantLook = new V3();
     function shot(t) {
       var sp = 1.6; wantPos.set(0, 2.6, 14); wantLook.set(0, 3.45, 0);
+      if (window.HB_SHOT) { wantPos.fromArray(HB_SHOT.p); wantLook.fromArray(HB_SHOT.l); return 4; } // for close-up checks
       var pt = t - phaseT0;
       switch (phase) {
         case 'lobby': wantPos.x = Math.sin(t * .12) * .6; wantPos.y += Math.sin(t * .17) * .2; sp = .8; break;
@@ -460,42 +633,46 @@
         case 'scores': wantPos.set(Math.sin(t * .35) * 2.8, 2.4, 12.6); break;
         case 'final': var a = Math.sin(t * .22) * .42; wantPos.set(Math.sin(a) * 13.5, 3.0, 2 + Math.cos(a) * 12); wantLook.set(0, 3.3, 1); sp = 1; break;
       }
-      if (talking && (phase === 'lobby' || phase === 'intro' || phase === 'round' || phase === 'scores' || phase === 'final')) { var s = talking === 'rex' ? -1 : 1; wantPos.x += s * .7; wantLook.x += s * 1.1; wantPos.z -= .6; }
+      if (talking && (phase === 'lobby' || phase === 'intro' || phase === 'round' || phase === 'scores' || phase === 'final')) { var s = talking === 'rex' ? -1 : 1; wantPos.x += s * .5; wantLook.x += s * .6; wantPos.z -= .5; }
       return sp;
     }
 
     /* ---------- animation ---------- */
     function lr(o, x, y, z, k) { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y += (y - o.rotation.y) * k; o.rotation.z += (z - o.rotation.z) * k; }
     function animHost(h, who, t, dt) {
-      var L = lipAt(lips[who], dt), on = lips[who].on, k = Math.min(1, dt * 6);
-      h.open += (L.o - h.open) * Math.min(1, dt * 30);
-      var o = h.open, round = L.r;
-      h.body.rotation.z = Math.sin(t * .8 + h.ph) * (who === 'vivi' ? .025 : .015);
-      h.body.position.y = Math.sin(t * 1.9 + h.ph) * .006;
+      var L = lipAt(lips[who], dt), on = lips[who].on, k = Math.min(1, dt * 6), H = h.H, mi = H.face.morphTargetInfluences;
+      h.open += (L.o - h.open) * Math.min(1, dt * 24);
+      h.round += ((L.r && L.o > .05 ? 1 : 0) - h.round) * Math.min(1, dt * 12);
+      var o = h.open, happy = (phase === 'final' || phase === 'lobby' || phase === 'intro') ? .15 : 0;
+      h.smile += ((on ? .3 : .8) + happy - h.smile) * Math.min(1, dt * 3);
+      mi[0] = Math.min(1, o * .9); mi[1] = h.round * Math.min(1, o * 2.5 + .25) * .9; mi[2] = Math.min(1, h.smile) * (1 - h.round * .6);
+      H.jaw.rotation.x = mi[0] * H.jawAng;
+      // breathing, sway and a little weight shift
+      h.body.rotation.z = Math.sin(t * .8 + h.ph) * (who === 'vivi' ? .02 : .012);
+      h.body.position.y = Math.sin(t * 1.9 + h.ph) * .004;
       // glance at whoever is talking, otherwise look out at the audience
-      var other = who === 'rex' ? 'vivi' : 'rex', want = talking === other ? (who === 'rex' ? .55 : -.55) : Math.sin(t * .6 + h.ph) * .08;
+      var other = who === 'rex' ? 'vivi' : 'rex', want = talking === other ? (who === 'rex' ? .5 : -.5) : Math.sin(t * .6 + h.ph) * .08;
       h.yaw += (want - h.yaw) * Math.min(1, dt * 3);
-      h.head.rotation.set(on ? Math.sin(t * 4.3 + h.ph) * .03 - o * .03 : Math.sin(t * .9) * .015, h.yaw, Math.sin(t * 1.3 + h.ph) * .03);
-      h.eyes.scale.y = (t + h.ph) % 4.3 < .12 ? .1 : 1;
-      h.brows.forEach(function (b) { b.position.y = (b.userData.y || 0) + o * .025 + (on ? .008 : 0); });
+      var nod = on ? Math.sin(t * 4.1 + h.ph) * .035 * (.4 + o) : Math.sin(t * .9) * .012;
+      h.head.rotation.set(nod - o * .03, h.yaw * .8, Math.sin(t * 1.3 + h.ph) * .035 + (who === 'vivi' && !on ? .07 : 0));
+      // eyes lead the head a little; blink every few seconds
+      var gaze = h.yaw * .2 + (talking === other ? 0 : Math.sin(t * .37 + h.ph) * .1);
+      H.eyes.forEach(function (e) { e.rotation.y = gaze * 1.6; e.rotation.x = -.04; });
+      var bt = (t + h.ph * 1.3) % 4.1, blink = bt < .07 ? bt / .07 : bt < .15 ? 1 - (bt - .07) / .08 : 0, lidOpen = -.4 + h.smile * .06;
+      H.lids.forEach(function (l) { l.rotation.x = lidOpen + (.55 - lidOpen) * blink; });
+      h.brows.forEach(function (b) { b.position.y = o * .008 + (on ? .003 * Math.sin(t * 3.1) : 0); });
       h.sparkle.opacity = .45 + .55 * Math.abs(Math.sin(t * 6 + h.ph));
       if (who === 'rex') {
-        h.mouth.scale.set(round ? .72 : 1, .12 + o * .9, 1);
-        h.grin.visible = o < .12;
-        var gl = (t % 6.5) / 6.5; h.glint.visible = !on && gl < .06; if (h.glint.visible) { var gs = Math.sin(gl / .06 * Math.PI) * .45; h.glint.scale.set(gs, gs, 1); }
-        h.jaw.position.y = -.17 - o * .025;
-        lr(h.aR.up, on ? -.5 : -.35, 0, -.12, k); h.aR.el.rotation.x += ((on ? -1.75 : -1.35) - h.aR.el.rotation.x) * k;
-        h.mic.rotation.x = -(h.aR.up.rotation.x + h.aR.el.rotation.x) - (on ? .35 : 0);
+        var gl = (t % 6.5) / 6.5; h.glint.visible = !on && gl < .06; if (h.glint.visible) { var gs = Math.sin(gl / .06 * Math.PI) * .2; h.glint.scale.set(gs, gs, 1); }
+        lr(h.aR.up, on ? -.6 : -.35, 0, -.1, k); lr(h.aR.el, on ? -1.95 : -1.4, 0, 0, k);
+        h.mic.rotation.x = -(h.aR.up.rotation.x + h.aR.el.rotation.x) - (on ? .3 : 0);
         if (on) { lr(h.aL.up, -.45 + .2 * Math.sin(t * 2.1), 0, .35 + .25 * Math.sin(t * 2.7), k); lr(h.aL.el, -.9 - .35 * Math.sin(t * 3.3 + 1), 0, 0, k); }
-        else { lr(h.aL.up, 0, 0, .75, k); lr(h.aL.el, 0, 0, -1.45, k); } // hand on hip
+        else { lr(h.aL.up, 0, 0, .55, k); lr(h.aL.el, 0, 0, -1.5, k); } // hand on hip
       } else {
-        h.mouth.scale.x = round ? .78 : 1;
-        h.inner.scale.y = .2 + o * .75; h.loLip.position.y = -.025 - o * .045; h.upLip.position.y = .022 + o * .008;
-        h.jaw.position.y = -.13 - o * .02;
-        lr(h.aL.up, -.25, 0, .1, k); h.aL.el.rotation.x += (-1.25 - h.aL.el.rotation.x) * k;
+        lr(h.aL.up, -.25, 0, .1, k); lr(h.aL.el, -1.25, 0, 0, k);
         h.cards.rotation.x = -(h.aL.up.rotation.x + h.aL.el.rotation.x);
-        if (on) { lr(h.aR.up, -.35, 0, -.45 - .25 * Math.sin(t * 2.2), k); lr(h.aR.el, -.7 - .4 * Math.sin(t * 2.9), 0, 0, k); }
-        else { lr(h.aR.up, 0, 0, -.7, k); lr(h.aR.el, 0, 0, 1.48, k); } // hand on hip
+        if (on) { lr(h.aR.up, -.35, 0, -.4 - .2 * Math.sin(t * 2.2), k); lr(h.aR.el, -.7 - .4 * Math.sin(t * 2.9), 0, 0, k); }
+        else { lr(h.aR.up, 0, 0, -.6, k); lr(h.aR.el, 0, 0, 1.45, k); } // hand on hip
       }
     }
     var colA = new T.Color(), colB = new T.Color(), white = new T.Color(0xffffff), slow = 0, frames = 0, perfT = 0, degraded = false;
