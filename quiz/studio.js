@@ -232,23 +232,41 @@
         function F(nx, ny) { return P(nx, ny, Math.sqrt(Math.max(.02, 1 - nx * nx - ny * ny))); }
         function spot(p, r, c, sx) { g.save(); g.translate(p[0], p[1]); g.scale(sx || 1, 1); var gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); }
         g.fillStyle = o.skin; g.fillRect(0, 0, W, H);
-        var sh = g.createLinearGradient(0, H * .6, 0, H * .85); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(90,35,15,.3)'); g.fillStyle = sh; g.fillRect(0, H * .6, W, H * .4);
+        var sh = g.createLinearGradient(0, H * .6, 0, H * .85); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(90,35,15,' + (o.jawShade != null ? o.jawShade : .3) + ')'); g.fillStyle = sh; g.fillRect(0, H * .6, W, H * .4);
         [-1, 1].forEach(function (s) { spot(F(s * .43, -.14), 48, o.blush, 1.2); });
+        if (o.contour) [-1, 1].forEach(function (s) {
+          spot(F(s * .62, -.2), 20, 'rgba(150,80,65,.14)', 1.2);   // a touch of contour at the side of the cheek
+          spot(F(s * .42, -.02), 24, 'rgba(255,238,225,.3)', 1.7); // cheekbone glow
+          spot(F(0, -.06), 9, 'rgba(255,240,230,.32)', .6);        // nose bridge
+        });
         spot(F(0, o.noseTipY), 16, o.nosetip);
         if (o.stubble) { spot(F(0, o.mouthY - .22), 80, o.stubble, 1.5); spot(F(0, o.mouthY + .08), 40, o.stubble, 1.6); }
         [-1, 1].forEach(function (s) {
           if (o.shadow) spot(F(s * o.eyeX, o.eyeY + .08), 26, o.shadow, 1.5);
-          if (o.liner) { var a = F(s * (o.eyeX + .1), o.eyeY + .02), b = F(s * (o.eyeX + .19), o.eyeY + .08); g.strokeStyle = '#111'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+          if (o.smoky) {
+            spot(F(s * (o.eyeX + .02), o.eyeY + .07), 36, o.smoky[0], 1.6);  // smoky crease
+            spot(F(s * (o.eyeX + .12), o.eyeY + .03), 22, o.smoky[1], 1.4);  // deep outer corner
+            spot(F(s * (o.eyeX - .02), o.eyeY - .1), 14, o.smoky[0], 2);     // smudged lower lash line
+            spot(F(s * (o.eyeX - .01), o.eyeY + .2), 16, 'rgba(255,236,220,.38)', 2.2); // brow-bone shimmer
+          }
+          if (o.liner) {
+            var w0 = F(s * (o.eyeX + o.eyeW * .7), o.eyeY + .045), w1 = F(s * (o.eyeX + o.eyeW + .1), o.eyeY + .11), w2 = F(s * (o.eyeX + o.eyeW * .95), o.eyeY - .005);
+            g.fillStyle = '#140a10'; g.beginPath(); g.moveTo(w0[0], w0[1]); g.quadraticCurveTo((w0[0] + w1[0]) / 2, w0[1] - 2, w1[0], w1[1]); g.quadraticCurveTo((w1[0] + w2[0]) / 2, w2[1] - 4, w2[0], w2[1]); g.closePath(); g.fill();
+          }
           var p1 = F(s * (o.eyeX - .12), o.eyeY + .16), p2 = F(s * (o.eyeX + .02), o.eyeY + .215), p3 = F(s * (o.eyeX + .15), o.eyeY + .15);
-          g.strokeStyle = o.browC; g.lineWidth = o.browW; g.lineCap = 'round'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.quadraticCurveTo(p2[0], p2[1] - 3, p3[0], p3[1]); g.stroke();
-          var n = F(s * .05, o.noseTipY - .05); g.fillStyle = 'rgba(80,30,18,.7)'; g.beginPath(); g.ellipse(n[0], n[1], 4.5, 2.6, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = o.browC; g.lineCap = 'round';
+          if (o.browTaper) { // an arched brow, full at the inner end and tapering to a fine tail
+            var b0 = F(s * (o.eyeX - .13), o.eyeY + .165), b1 = F(s * (o.eyeX + .05), o.eyeY + .25), b2 = F(s * (o.eyeX + .18), o.eyeY + .16), prev = b0;
+            for (var bi = 1; bi <= 16; bi++) { var u = bi / 16, v = 1 - u, bx = v * v * b0[0] + 2 * v * u * b1[0] + u * u * b2[0], by = v * v * b0[1] + 2 * v * u * b1[1] + u * u * b2[1]; g.lineWidth = o.browW * (1 - .75 * u); g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(bx, by); g.stroke(); prev = [bx, by]; }
+          } else { g.lineWidth = o.browW; g.beginPath(); g.moveTo(p1[0], p1[1]); g.quadraticCurveTo(p2[0], p2[1] - 3, p3[0], p3[1]); g.stroke(); }
+          var n = F(s * .05, o.noseTipY - .05), na = o.nostril != null ? o.nostril : .7; g.fillStyle = 'rgba(80,30,18,' + na + ')'; g.beginPath(); g.ellipse(n[0], n[1], 4.5 * (o.nostrilS || 1), 2.6 * (o.nostrilS || 1), 0, 0, Math.PI * 2); g.fill();
         });
         var MY = o.mouthY, L = F(-o.mouthW * .95, MY), R = F(o.mouthW * .95, MY), T1 = F(0, MY + .075), B1 = F(0, MY - .09), mL = F(-o.mouthW * .42, MY + .085), mR = F(o.mouthW * .42, MY + .085), C = F(0, MY);
         g.fillStyle = o.lip;
         g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo(mL[0] - 6, mL[1] + 2, mL[0], mL[1]); g.quadraticCurveTo(T1[0], T1[1] - 2, T1[0], T1[1] + 3);
         g.quadraticCurveTo(T1[0], T1[1] - 2, mR[0], mR[1]); g.quadraticCurveTo(mR[0] + 6, mR[1] + 2, R[0], R[1]); g.quadraticCurveTo(C[0], C[1] + 3, L[0], L[1]); g.fill();
         g.beginPath(); g.moveTo(L[0], L[1]); g.quadraticCurveTo(B1[0], B1[1] + 16, R[0], R[1]); g.quadraticCurveTo(C[0], C[1] + 2, L[0], L[1]); g.fill();
-        if (o.gloss) spot([C[0], C[1] + 11], 12, 'rgba(255,255,255,.45)', 2);
+        if (o.gloss) { spot([C[0], C[1] + 11], 12, 'rgba(255,255,255,.5)', 2.2); spot([mL[0] + 4, mL[1] + 4], 5, 'rgba(255,255,255,.4)', 1.6); spot([mR[0] - 4, mR[1] + 4], 5, 'rgba(255,255,255,.3)', 1.6); }
         if (o.mark) { var m = F(-.3, MY + .05); g.fillStyle = '#4a2a20'; g.beginPath(); g.arc(m[0], m[1], 2.4, 0, Math.PI * 2); g.fill(); }
       });
     }
@@ -257,7 +275,7 @@
       // snap the mouth to the middle of a row of faces so it can open as a clean slit
       var k = Math.round(Math.acos(o.mouthY) / (Math.PI / rows) - .5); o.mouthY = Math.cos((k + .5) * Math.PI / rows);
       var MY = o.mouthY, geo = new T.SphereGeometry(R, cols, rows), pos = geo.attributes.position, n = pos.count, base = pos.array.slice();
-      var dOpen = new Float32Array(n * 3), dRound = new Float32Array(n * 3), dSmile = new Float32Array(n * 3), pivY = .08, pivZ = -.15;
+      var dOpen = new Float32Array(n * 3), dRound = new Float32Array(n * 3), dSmile = new Float32Array(n * 3), dSmirk = new Float32Array(n * 3), pivY = .08, pivZ = -.15, side = o.smirkSide || 1;
       for (var i = 0; i < n; i++) {
         var l = Math.hypot(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]), nx = base[i * 3] / l, ny = base[i * 3 + 1] / l, nz = base[i * 3 + 2] / l;
         var p = sculpt(nx, ny, nz, o); pos.setXYZ(i, p[0] * R, p[1] * R, p[2] * R);
@@ -270,8 +288,11 @@
         dRound[i * 3] = -p[0] * .35 * pk * R; dRound[i * 3 + 2] = .05 * pk * R; if (ny < MY) dRound[i * 3 + 1] = -.03 * pk * R;
         var sm = front * gauss(Math.abs(nx) - o.mouthW * .85, .1) * gauss(ny - MY, .1), chk = front * gauss(Math.abs(nx) - .4, .15) * gauss(ny + .1, .13);
         dSmile[i * 3] = Math.sign(nx) * .02 * sm * R; dSmile[i * 3 + 1] = (.05 * sm + .02 * chk) * R; dSmile[i * 3 + 2] = (-.015 * sm + .02 * chk) * R;
+        // a one-sided smirk: just one corner of the mouth (and that cheek) lifts
+        var smk = front * gauss(nx - side * o.mouthW * .85, .09) * gauss(ny - MY, .09), chk2 = front * gauss(nx - side * .4, .14) * gauss(ny + .1, .12);
+        dSmirk[i * 3] = side * .02 * smk * R; dSmirk[i * 3 + 1] = (.075 * smk + .03 * chk2) * R; dSmirk[i * 3 + 2] = (-.012 * smk + .02 * chk2) * R;
       }
-      geo.morphAttributes.position = [new T.Float32BufferAttribute(dOpen, 3), new T.Float32BufferAttribute(dRound, 3), new T.Float32BufferAttribute(dSmile, 3)];
+      geo.morphAttributes.position = [new T.Float32BufferAttribute(dOpen, 3), new T.Float32BufferAttribute(dRound, 3), new T.Float32BufferAttribute(dSmile, 3), new T.Float32BufferAttribute(dSmirk, 3)];
       geo.morphTargetsRelative = true;
       var idx = geo.index.array, keep = [];
       for (var t = 0; t < idx.length; t += 3) {
@@ -280,26 +301,55 @@
         var ex = (Math.abs(cx) - o.eyeX) / o.eyeW, ey = (cy - o.eyeY) / (o.eyeH * (1 - .3 * Math.max(0, ex))), eyeHole = cz > .5 && ex * ex + ey * ey < 1;
         if (!eyeHole && !(Math.abs(cy - MY) < .012 && Math.abs(cx) < o.mouthW * .85 && cz > .5)) keep.push(idx[t], idx[t + 1], idx[t + 2]);
       }
+      // smooth the eye openings: slide every vertex on an opening's edge onto the almond outline
+      var inEye = new Uint8Array(n), onKept = new Uint8Array(n);
+      var keepSet = new Set(); for (var q4 = 0; q4 < keep.length; q4 += 3) keepSet.add(keep[q4] + ',' + keep[q4 + 1] + ',' + keep[q4 + 2]);
+      for (var t3 = 0; t3 < idx.length; t3 += 3) {
+        var isKept = keepSet.has(idx[t3] + ',' + idx[t3 + 1] + ',' + idx[t3 + 2]);
+        for (var q5 = 0; q5 < 3; q5++) { if (isKept) onKept[idx[t3 + q5]] = 1; else inEye[idx[t3 + q5]] = 1; }
+      }
+      function almond(ax2, ay2) { var ex2 = (Math.abs(ax2) - o.eyeX) / o.eyeW, ey2 = (ay2 - o.eyeY) / (o.eyeH * (1 - .3 * Math.max(0, ex2))); return ex2 * ex2 + ey2 * ey2; }
+      for (var v = 0; v < n; v++) {
+        if (!inEye[v] || !onKept[v]) continue;
+        var l2 = Math.hypot(base[v * 3], base[v * 3 + 1], base[v * 3 + 2]), vx = base[v * 3] / l2, vy = base[v * 3 + 1] / l2, vz = base[v * 3 + 2] / l2;
+        if (vz < .5 || Math.abs(vy - MY) < .05) continue;
+        var sgn = vx < 0 ? -1 : 1, cxE = sgn * o.eyeX, lo = 0, hi = 3;
+        for (var it = 0; it < 24; it++) { var mid = (lo + hi) / 2; if (almond(cxE + (vx - cxE) * mid, o.eyeY + (vy - o.eyeY) * mid) < 1) lo = mid; else hi = mid; }
+        var sx2 = cxE + (vx - cxE) * lo, sy2 = o.eyeY + (vy - o.eyeY) * lo, sz2 = Math.sqrt(Math.max(.01, 1 - sx2 * sx2 - sy2 * sy2));
+        var p2 = sculpt(sx2, sy2, sz2, o); pos.setXYZ(v, p2[0] * R, p2[1] * R, p2[2] * R);
+      }
       geo.setIndex(keep); geo.computeVertexNormals();
       var face = new T.Mesh(geo, skinMat(null, faceTex(o))); g.add(face);
+      if (o.glow) { face.material.emissive.set(o.glow[0]); face.material.emissiveIntensity = o.glow[1]; }
       var cav = basic(0x2a0808);
       add(g, sph(R, 20, 14), cav, 0, MY * R, R * .5).scale.set(.26, .1, .3);
       var teeth = new T.MeshStandardMaterial({ color: 0xf8f4ea, roughness: .3, side: T.DoubleSide });
-      add(g, new T.CylinderGeometry(R * .38, R * .38, R * .07, 20, 1, true, -.75, 1.5), teeth, 0, MY * R + R * .04, R * .42);
+      var tb = (o.teethBack || 0) * R;
+      add(g, new T.CylinderGeometry(R * .38, R * .38, R * .07, 20, 1, true, -.75, 1.5), teeth, 0, MY * R + R * .04, R * .42 - tb);
       var jaw = new T.Group(); jaw.position.set(0, pivY * R, pivZ * R); g.add(jaw);
-      add(jaw, new T.CylinderGeometry(R * .36, R * .36, R * .06, 20, 1, true, -.7, 1.4), teeth, 0, MY * R - R * .05 - pivY * R, R * .4 - pivZ * R);
+      add(jaw, new T.CylinderGeometry(R * .36, R * .36, R * .06, 20, 1, true, -.7, 1.4), teeth, 0, MY * R - R * .05 - pivY * R, R * .4 - pivZ * R - tb);
       add(jaw, sph(R, 20, 14), cav, 0, MY * R - R * .13 - pivY * R, R * .42 - pivZ * R).scale.set(.25, .15, .28);
       add(jaw, sph(R * .2, 16, 10), toon(0xc8505a), 0, MY * R - R * .1 - pivY * R, R * .5 - pivZ * R).scale.set(1.1, .35, .8);
       // eyes with eyelids
       var eyes = [], lids = [], itex = irisTex(o.iris[0], o.iris[1], o.irisPx), eyeMat = new T.MeshStandardMaterial({ map: itex, roughness: .1 });
       [-1, 1].forEach(function (s) {
-        var eg = new T.Group(); eg.position.set(s * o.eyeX * o.w * R, o.eyeY * R, o.eyeZ * R); g.add(eg);
+        var eg = new T.Group(); eg.position.set(s * o.eyeX * o.w * R, o.eyeY * R, o.eyeZ * R); if (o.eyeFlat) eg.scale.z = o.eyeFlat; g.add(eg);
         eyes.push(add(eg, sph(o.eyeR * R, 32, 24), eyeMat));
         var lid = new T.Group(); eg.add(lid);
         add(lid, new T.SphereGeometry(o.eyeR * R * 1.06, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), o.lidMat);
+        if (o.lashLine) { // a dark lash line along the lid's edge, flicking up at the outer corner, plus a few long lashes
+          var lr0 = o.eyeR * R * 1.075, lashM = basic(0x150b12), lp = [];
+          for (var q2 = 0; q2 <= 12; q2++) { var an2 = -1.2 + q2 / 12 * 2.45; lp.push([s * Math.sin(an2) * lr0, 0, Math.cos(an2) * lr0]); }
+          lp.push([s * Math.sin(1.5) * lr0 * 1.12, lr0 * .28, Math.cos(1.5) * lr0]);
+          tube(lid, lp, R * .013, lashM, 32, 6);
+          for (var l2 = 0; l2 < 7; l2++) {
+            var an3 = s * (.05 + l2 * .19), lg = new T.Group(); lg.position.set(Math.sin(an3) * lr0, 0, Math.cos(an3) * lr0); lg.rotation.set(.95 - l2 * .05, an3, 0, 'YXZ'); lid.add(lg);
+            var cg2 = new T.ConeGeometry(R * .009, R * (.07 + l2 * .008), 4); cg2.translate(0, R * (.035 + l2 * .004), 0); add(lg, cg2, lashM).scale.z = .4;
+          }
+        }
         if (o.lashes) for (var la = 0; la < 7; la++) { var an = (la - 3) / 3 * .95 + s * .1, ls = add(lid, box(R * .012, R * .07, R * .006), basic(0x111111), Math.sin(an) * o.eyeR * R * 1.06, R * .01, Math.cos(an) * o.eyeR * R * 1.06); ls.rotation.set(.75, an, s * (la - 3) * -.12); }
         lid.rotation.x = -.5; lids.push(lid);
-        var low = add(eg, new T.SphereGeometry(o.eyeR * R * 1.04, 28, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), o.lidMat2); low.rotation.x = .45;
+        var low = add(eg, new T.SphereGeometry(o.eyeR * R * 1.04, 28, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), o.lidMat2); low.rotation.x = o.lowLid != null ? o.lowLid : .45;
         add(g, sph(R * .2, 12, 10), o.earMat, s * o.w * R * .97, -.03 * R, -.05 * R).scale.set(.32, .62, .5);
       });
       return { g: g, face: face, jaw: jaw, jawAng: o.jaw, eyes: eyes, lids: lids, R: R };
@@ -380,7 +430,7 @@
     /* ---------- Vivi Velvet ---------- */
     function makeVivi() {
       var g = new T.Group(), body = new T.Group(); g.add(body); blob(g, .75);
-      var skin = skinMat(0xf1c3a3), shadowLid = skinMat(0xc995bd);
+      var skin = skinMat(0xe9b393), shadowLid = new T.MeshStandardMaterial({ color: 0xc8968f, roughness: .4, metalness: .1, emissive: 0x4a2420, emissiveIntensity: .4 }); // rose-taupe shimmer lids (the smoke is painted round the eye)
       var gown = new T.MeshStandardMaterial({ map: sequins('#2246d6', '#86a8ff', '#0f2a8a', 18, 12), roughness: .24, metalness: .58, emissive: 0x0b1a6e, emissiveIntensity: .42 });
       var glove = new T.MeshStandardMaterial({ color: 0xfbfbfb, roughness: .32, metalness: .05 }), silver = new T.MeshStandardMaterial({ color: 0xeef6ff, roughness: .1, metalness: .9, emissive: 0x334455 });
       var gold = new T.MeshStandardMaterial({ color: 0xffc94a, roughness: .22, metalness: .85, emissive: 0x3a2600, emissiveIntensity: .5 });
@@ -394,15 +444,17 @@
         add(body, sph(.05, 16, 12), skin, s * .235, 1.945, 0).scale.set(1.15, .9, 1);
         tube(body, [[s * .11, 1.87, .155], [s * .19, 1.985, .05], [s * .19, 1.975, -.08], [s * .11, 1.86, -.14]], .007, silver, 16, 6);
       });
-      add(body, cyl(.056, .064, .24, 16), skin, 0, 2.05, 0);
+      add(body, cyl(.043, .052, .2, 16), skin, 0, 2.06, 0);
       for (var pq = 0; pq < 15; pq++) { var pa = Math.PI * (.12 + pq * .054); add(body, sph(.011, 8, 6), new T.MeshStandardMaterial({ color: 0xfffaf0, roughness: .2 }), Math.cos(pa) * .075, 2.0 - Math.sin(pa) * .055, .05 + Math.sin(pa) * .03); }
       // the head
-      var head = new T.Group(); head.position.set(0, 2.32, 0); head.scale.y = .95; body.add(head);
-      var H = makeHead({ R: .205, w: .8, d: .93, back: 1.0, jawNarrow: .22, chin: .03, eyeX: .35, eyeY: .06, socket: .045, brow: .025, cheek: .04, cheekW: .015, noseW: .06, nose: .17, noseTipY: -.21, mouthY: -.44, mouthW: .22, lips: .05, jaw: .24, eyeZ: .64, eyeR: .21, eyeW: .165, eyeH: .08, irisPx: 13,
-        iris: ['#5fb0ff', '#1d4fa8'], skin: '#f1c3a3', blush: 'rgba(235,95,115,.42)', nosetip: 'rgba(240,125,115,.15)', browC: '#8a5a2a', browW: 6, lip: '#c8103e', shadow: 'rgba(165,95,205,.6)', liner: true, gloss: true, mark: true,
-        lashes: true, lidMat: shadowLid, lidMat2: skin, earMat: skin });
+      var head = new T.Group(); head.position.set(0, 2.25, 0); head.scale.y = .92; body.add(head);
+      // a softer heart-shaped face: high cheekbones, small nose, full glossy lips, smoky half-lidded eyes
+      var H = makeHead({ R: .205, w: .87, d: .92, back: 1.0, jawNarrow: .2, chin: .035, eyeX: .34, eyeY: .05, socket: .035, brow: .015, cheek: .06, cheekW: .03, noseW: .05, nose: .1, noseTipY: -.2, mouthY: -.45, mouthW: .2, lips: .07, jaw: .24, eyeZ: .66, eyeR: .19, eyeW: .17, eyeH: .085, irisPx: 15,
+        iris: ['#6cc0ff', '#1d4fa8'], skin: '#f2bf9e', blush: 'rgba(225,100,115,.34)', nosetip: 'rgba(240,125,115,.1)', browC: '#6a4428', browW: 7, browTaper: true, lip: '#b3123a', liner: true, gloss: true, mark: true,
+        smoky: ['rgba(90,38,78,.55)', 'rgba(38,14,32,.7)'], contour: true, jawShade: .06, nostril: .35, nostrilS: .75, teethBack: .1, smirkSide: 1, lowLid: .55, glow: [0x6a3422, .5], eyeFlat: .82,
+        lashLine: true, lidMat: shadowLid, lidMat2: skin, earMat: skin });
       head.add(H.g);
-      [-1, 1].forEach(function (s) { add(head, sph(.008, 8, 6), silver, s * .162, -.06, -.01); add(head, new T.OctahedronGeometry(.02), silver, s * .162, -.095, -.01).scale.y = 1.5; });
+      [-1, 1].forEach(function (s) { add(head, sph(.008, 8, 6), silver, s * .173, -.06, -.01); add(head, new T.OctahedronGeometry(.02), silver, s * .173, -.095, -.01).scale.y = 1.5; });
       // golden Hollywood waves: a shell for volume, then dozens of wavy locks
       var hT = strands('#e9b955', '#fbe6a8', '#b48230'); hT.repeat.set(1, 3); var hV = strands('#e2b04c', '#f8dc96', '#a87828', true); hV.repeat.set(8, 1);
       var mats = [new T.MeshStandardMaterial({ map: hT, roughness: .34, metalness: .08, emissive: 0x5a3800, emissiveIntensity: .25, side: T.DoubleSide }),
@@ -418,22 +470,22 @@
       for (var t = 0; t < si.length; t += 3) {
         var cx = 0, cy = 0, cz = 0;
         for (var q = 0; q < 3; q++) { var j = si[t + q] * 3, ll = Math.hypot(sb[j], sb[j + 1], sb[j + 2]); cx += sb[j] / ll / 3; cy += sb[j + 1] / ll / 3; cz += sb[j + 2] / ll / 3; }
-        if (!(cz > .3 && cy < .48 && Math.abs(cx) < .78) && cy > -.97) sk.push(si[t], si[t + 1], si[t + 2]);
+        if (!(cz > .3 && cy < .44 + .08 * (1 - Math.min(1, cx * cx / .64)) && Math.abs(cx) < .8) && cy > -.97) sk.push(si[t], si[t + 1], si[t + 2]); // a softly curved hairline
       }
       sg.setIndex(sk); sg.computeVertexNormals(); head.add(new T.Mesh(sg, new T.MeshStandardMaterial({ map: hV, roughness: .36, metalness: .06, emissive: 0x5a3800, emissiveIntensity: .22, side: T.DoubleSide })));
       function lock(pts, r, m) { tube(head, pts, r, mats[m], 48, 7); }
-      for (var k = 0; k < 44; k++) {
-        var a = -2.7 + k / 43 * 5.4; if (Math.abs(a) < .95) continue;
+      for (var k = 0; k < 60; k++) {
+        var a = -2.7 + k / 59 * 5.4; if (Math.abs(a) < .95) continue;
         var sx = Math.sin(a), sz = Math.cos(a), wv = .085 * R, pts = [[.3 * R, 1.13 * R, .12 * R], [(.15 + sx * .62) * R, 1.03 * R, sz * .64 * R], [sx * 1.05 * R, .42 * R, sz * .98 * R]];
         for (var jj = 0; jj < 5; jj++) { var out = 1.1 + jj * .06 + (jj % 2 ? .08 : -.02), d2 = (jj % 2 ? 1 : -1) * wv; pts.push([sx * out * R + d2 * sz, -jj * .32 * R, sz * out * .95 * R - d2 * sx]); }
         pts.push([sx * 1.12 * R, -1.7 * R, sz * R + .07 * R]);
-        lock(pts, R * (.065 + Math.random() * .03), k % 3);
+        lock(pts, R * (.05 + Math.random() * .025), k % 3);
       }
-      for (var f = 0; f < 7; f++) {
-        var o2 = f * .045 * R;
-        lock([[.3 * R, 1.12 * R - o2, .25 * R], [-.05 * R, .9 * R - o2, .92 * R], [-.62 * R, .62 * R - o2, .78 * R], [-.95 * R, .15 * R - o2, .55 * R], [-1.08 * R, -.45 * R, .45 * R + o2], [-1.04 * R, -1.05 * R, .4 * R], [-1.12 * R, -1.6 * R, .34 * R]], R * .075, f % 3);
+      for (var f = 0; f < 9; f++) {
+        var o2 = f * .036 * R;
+        lock([[.3 * R, 1.12 * R - o2, .25 * R], [-.05 * R, .9 * R - o2, .92 * R], [-.62 * R, .62 * R - o2, .78 * R], [-.95 * R, .15 * R - o2, .55 * R], [-1.08 * R, -.45 * R, .45 * R + o2], [-1.04 * R, -1.05 * R, .4 * R], [-1.12 * R, -1.6 * R, .34 * R]], R * .06, f % 3);
       }
-      for (var e = 0; e < 4; e++) { var o3 = e * .06 * R; lock([[.32 * R, 1.12 * R, .1 * R - o3], [.92 * R, .58 * R - o3, .45 * R], [1.08 * R, -.1 * R, .35 * R], [1.13 * R, -.9 * R, .25 * R], [1.1 * R, -1.55 * R, .22 * R]], R * .075, e % 3); }
+      for (var e = 0; e < 5; e++) { var o3 = e * .05 * R; lock([[.32 * R, 1.12 * R, .1 * R - o3], [.92 * R, .58 * R - o3, .45 * R], [1.08 * R, -.1 * R, .35 * R], [1.13 * R, -.9 * R, .25 * R], [1.1 * R, -1.55 * R, .22 * R]], R * .06, e % 3); }
       add(head, new T.OctahedronGeometry(.028), silver, .14, .17, .14).rotation.z = .5;
       // arms in white satin opera gloves; scorecards in the left hand, right hand on the hip
       var aL = limb(body, .27, 1.96, 0, .042, .27, .038, .26, skin, glove), aR = limb(body, -.27, 1.96, 0, .042, .27, .038, .26, skin, glove);
@@ -444,9 +496,11 @@
       var cards = new T.Group(); cards.position.set(0, aL.hand - .02, .05); aL.el.add(cards);
       add(cards, box(.12, .17, .01), [cg, cg, cg, cg, cm, cm], 0, .06, 0);
       var anchor = new T.Object3D(); anchor.position.set(0, 2.8, 0); g.add(anchor);
-      return { g: g, body: body, head: head, H: H, brows: [], aL: aL, aR: aR, cards: cards, anchor: anchor, sparkle: sparkle, ph: 1.7, cardTex: cardTex, yaw: 0, open: 0, round: 0, smile: .6 };
+      return { g: g, body: body, head: head, H: H, brows: [], aL: aL, aR: aR, cards: cards, anchor: anchor, sparkle: sparkle, ph: 1.7, cardTex: cardTex, yaw: 0, open: 0, round: 0, smile: .5, smirk: .6 };
     }
     var rex = makeRex(), vivi = makeVivi(), cardTexRef = vivi.cardTex;
+    // a soft beauty light in front of each host's face, so faces read evenly instead of falling into shadow under the top lights
+    [rex, vivi].forEach(function (h) { var f = new T.PointLight(0xffe8dc, .6, 2.4, 1.5); f.position.set(0, 2.3, 1.05); h.g.add(f); });
     shine(rex.g); shine(vivi.g);
     HB._dbg = { scene: scene, rex: rex, vivi: vivi, cam: cam };
     scene.add(rex.g); scene.add(vivi.g);
@@ -645,7 +699,9 @@
       h.round += ((L.r && L.o > .05 ? 1 : 0) - h.round) * Math.min(1, dt * 12);
       var o = h.open, happy = (phase === 'final' || phase === 'lobby' || phase === 'intro') ? .15 : 0;
       h.smile += ((on ? .3 : .8) + happy - h.smile) * Math.min(1, dt * 3);
-      mi[0] = Math.min(1, o * .9); mi[1] = h.round * Math.min(1, o * 2.5 + .25) * .9; mi[2] = Math.min(1, h.smile) * (1 - h.round * .6);
+      var vv = who === 'vivi', wt = (t + 4) % 10.5, wink = vv && !on && wt < .5 ? Math.sin(wt / .5 * Math.PI) : 0;
+      if (vv) { h.smile += ((on ? .3 : .42) - h.smile) * Math.min(1, dt * 3); h.smirk += ((on ? .15 : wt < 1.6 ? 1 : .6) - h.smirk) * Math.min(1, dt * 5); }
+      mi[0] = Math.min(1, o * .9); mi[1] = h.round * Math.min(1, o * 2.5 + .25) * .9; mi[2] = Math.min(1, h.smile) * (1 - h.round * .6); if (vv) mi[3] = h.smirk * (1 - o);
       H.jaw.rotation.x = mi[0] * H.jawAng;
       // breathing, sway and a little weight shift
       h.body.rotation.z = Math.sin(t * .8 + h.ph) * (who === 'vivi' ? .02 : .012);
@@ -654,12 +710,12 @@
       var other = who === 'rex' ? 'vivi' : 'rex', want = talking === other ? (who === 'rex' ? .5 : -.5) : Math.sin(t * .6 + h.ph) * .08;
       h.yaw += (want - h.yaw) * Math.min(1, dt * 3);
       var nod = on ? Math.sin(t * 4.1 + h.ph) * .035 * (.4 + o) : Math.sin(t * .9) * .012;
-      h.head.rotation.set(nod - o * .03, h.yaw * .8, Math.sin(t * 1.3 + h.ph) * .035 + (who === 'vivi' && !on ? .07 : 0));
+      h.head.rotation.set(nod - o * .03 + (vv && !on ? .06 : 0), h.yaw * .8, Math.sin(t * 1.3 + h.ph) * .035 + (vv && !on ? .09 : 0));
       // eyes lead the head a little; blink every few seconds
       var gaze = h.yaw * .2 + (talking === other ? 0 : Math.sin(t * .37 + h.ph) * .1);
-      H.eyes.forEach(function (e) { e.rotation.y = gaze * 1.6; e.rotation.x = -.04; });
-      var bt = (t + h.ph * 1.3) % 4.1, blink = bt < .07 ? bt / .07 : bt < .15 ? 1 - (bt - .07) / .08 : 0, lidOpen = -.4 + h.smile * .06;
-      H.lids.forEach(function (l) { l.rotation.x = lidOpen + (.55 - lidOpen) * blink; });
+      H.eyes.forEach(function (e) { e.rotation.y = gaze * 1.6; e.rotation.x = vv && !on ? -.1 : -.04; }); // chin down, eyes up through the lashes
+      var bt = (t + h.ph * 1.3) % 4.1, blink = bt < .07 ? bt / .07 : bt < .15 ? 1 - (bt - .07) / .08 : 0, lidOpen = vv ? (on ? -.3 : -.17) : -.4 + h.smile * .06;
+      H.lids.forEach(function (l, i) { var c = Math.max(blink, i === 1 ? wink : 0); l.rotation.x = lidOpen + (.55 - lidOpen) * c; });
       h.brows.forEach(function (b) { b.position.y = o * .008 + (on ? .003 * Math.sin(t * 3.1) : 0); });
       h.sparkle.opacity = .45 + .55 * Math.abs(Math.sin(t * 6 + h.ph));
       if (who === 'rex') {

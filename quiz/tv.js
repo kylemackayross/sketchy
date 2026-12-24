@@ -583,7 +583,7 @@
     if (HB.store.get('hb-3d') === '0') return;
     function js(src, ok) { var el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = function () { console.warn('3D studio did not load'); }; document.head.appendChild(el); }
     js('../vendor/three.min.js', function () {
-      js('studio.js?v=17', function () {
+      js('studio.js?v=18', function () {
         try { HB.studio = HB.makeStudio && HB.makeStudio($('studio')); } catch (e) { console.error(e); HB.studio = null; }
         if (HB.studio) { document.body.classList.add('three'); lastStage = ''; render(); }
       });
