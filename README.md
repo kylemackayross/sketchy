@@ -15,10 +15,7 @@ It's a single static page (`index.html`), so it runs on GitHub Pages with no ser
 
 To test several players on one computer, open extra tabs with `?as=2`, `?as=3` and so on at the end of the address.
 
-## Hot Button (quiz show)
+## More games for the TV
 
-`quiz/` is a buzzer quiz show for the TV. Open https://kylemackayross.github.io/sketchy/quiz/ on the TV browser and press "Use this screen as the TV". Everyone else scans the QR code or types the room code on their phone. The host, Rex Royale, reads the questions out loud. Six round types: Warm Up, Quick Draw, Hot Button (buzz-in), Melting Points, Pickpocket and the All In final.
-
-QR codes use qrcode-generator by Kazuhiko Arase (MIT), in `vendor/qrcode.js`.
-
-The TV runs a 3D studio (Three.js r149, MIT, in `vendor/three.min.js`) with Rex, his co-host Vivi Velvet, and a cartoon contestant behind each podium. It only loads on the TV, not on phones. If a TV struggles, press "3D: on" to switch to the flat version. Voices come from the browser's text-to-speech; Microsoft Edge's "Natural" voices sound best.
+- [Hot Button](https://kylemackayross.github.io/hot-button/) ([repo](https://github.com/kylemackayross/hot-button)): a buzzer quiz show hosted by Rex Royale and Vivi Velvet. It used to live in `quiz/` here, which now redirects to its new address.
+- [Jungle Jam](https://kylemackayross.github.io/jungle-jam/) ([repo](https://github.com/kylemackayross/jungle-jam)): a frog party game with nine minigames.
