@@ -45,11 +45,16 @@
   function ord(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function place() { var r = standings(); return 'You’re ' + ord(r.indexOf(me) + 1) + ' of ' + r.length; }
 
-  function pads(act, mine, open) {
-    return '<div class="pads">' + S.q.ans.map(function (a, k) {
-      var cls = HB.LET[k] + (mine != null && mine !== k ? ' dim' : '') + (mine === k ? ' pick' : '');
-      return '<button type="button" class="' + cls + '" style="background:' + HB.ACOL[k] + '" data-a="' + act + '" data-c="' + k + '"' + (open ? '' : ' disabled') + '><b>' + HB.LET[k] + '</b>' + esc(a) + '</button>';
-    }).join('') + '</div>';
+  function answerKeys() { return S.q.ans.map(function (a, k) { return { b: HB.LET[k], t: a }; }); }
+  // the buzzer handset: big red button on top, four coloured keys underneath
+  function handset(o) {
+    var red = '<button type="button" class="bigred' + (o.red === 'hit' ? ' hit' : '') + '" data-a="buzz"' + (o.red === 'on' ? '' : ' disabled') + '>' + esc(o.redLabel || 'Buzz') + '</button>';
+    var keys = o.keys.map(function (k, i) {
+      var cls = 'key' + (HB.ADARK[i] ? ' dk' : '') + (o.mine != null && o.mine !== i ? ' dim' : '') + (o.mine === i ? ' pick' : '');
+      return '<button type="button" class="' + cls + '" style="--c:' + HB.ACOL[i] + '" data-a="' + o.act + '" data-c="' + i + '"' + (k.p != null ? ' data-p="' + k.p + '"' : '') + (o.open ? '' : ' disabled') + '>' +
+        '<b>' + esc(k.b) + '</b><span>' + esc(k.t) + (k.sub ? '<small>' + esc(k.sub) + '</small>' : '') + '</span></button>';
+    }).join('');
+    return '<div class="handset">' + red + '<p class="hsnote">' + esc(o.note || '') + '</p><div class="keys">' + keys + '</div></div>';
   }
   function bar() { return '<div class="ptimer"><i id="pt"></i></div>'; }
 
@@ -70,29 +75,28 @@
       case 'round': h = msg(S.round ? S.round.name : '', S.round ? S.round.desc : ''); break;
       case 'question': {
         var mine = myAns[S.q.id], open = S.open && mine == null;
-        h = bar() + (!S.open && mine == null ? '<p class="capnote" style="font-size:16px;color:#fff">Listen to the question…</p>' : '') + pads('ans', mine, open) +
-          (mine != null ? '<p class="capnote" style="font-size:16px;color:#fff">Locked in! Look at the TV.</p>' : '');
+        h = bar() + handset({ red: 'off', keys: answerKeys(), act: 'ans', open: open, mine: mine,
+          note: mine != null ? 'Locked in! Look at the TV.' : S.open ? 'Pick your answer!' : 'Listen to the question…' });
         break;
       }
       case 'buzz': {
+        var locked = S.locked.indexOf(me) >= 0;
         if (S.buzzer === me) {
           var mb = myBuzz[S.q.id];
-          h = '<div class="msg" style="flex:0"><h2>You buzzed!</h2><p>Pick your answer, quick!</p></div>' + bar() + pads('bans', mb, mb == null);
-        } else if (S.buzzer) h = msg(nm(S.buzzer) + ' buzzed in!', 'Fingers crossed they get it wrong…');
-        else {
-          var locked = S.locked.indexOf(me) >= 0;
-          h = bar() + '<div class="buzzer"><button type="button" data-a="buzz"' + (S.open && !locked ? '' : ' disabled') + '>' + (locked ? 'Out' : 'Buzz') + '</button></div>' +
-            '<p class="capnote" style="font-size:16px;color:#fff">' + (locked ? 'You got that one wrong. Wait for the next question.' : S.open ? 'Know it? Hit the button!' : 'Listen to the question…') + '</p>';
+          h = bar() + handset({ red: 'hit', keys: answerKeys(), act: 'bans', open: mb == null, mine: mb, note: mb == null ? 'You buzzed! Pick your answer, quick!' : 'Fingers crossed…' });
+        } else if (S.buzzer) {
+          h = bar() + handset({ red: 'off', keys: answerKeys(), act: 'bans', open: false, note: nm(S.buzzer) + ' buzzed in!' });
+        } else {
+          h = bar() + handset({ red: S.open && !locked ? 'on' : 'off', redLabel: locked ? 'Out' : 'Buzz', keys: answerKeys(), act: 'bans', open: false,
+            note: locked ? 'You got that one wrong. Wait for the next one.' : S.open ? 'Know it? Slam the red button!' : 'Listen to the question…' });
         }
         break;
       }
       case 'wager': {
         var base = Math.max(P.score, 200), opts = [[0, 'Play it safe'], [25, 'A little'], [50, 'Half'], [100, 'All in!']];
-        h = '<div class="msg" style="flex:0"><h2>Place your bet</h2><p>Category: ' + esc(S.nextCat || '') + '</p></div>' + bar() +
-          '<div class="pads">' + opts.map(function (o, k) {
-            var amt = Math.round(base * o[0] / 100 / 10) * 10;
-            return '<button type="button" class="' + HB.LET[k] + (myWager != null && myWager !== o[0] ? ' dim' : '') + (myWager === o[0] ? ' pick' : '') + '" style="background:' + HB.ACOL[k] + '" data-a="wager" data-p="' + o[0] + '"' + (S.open ? '' : ' disabled') + '><b>' + o[0] + '%</b>' + o[1] + '<br>' + amt + ' pts</button>';
-          }).join('') + '</div>';
+        var wk = opts.map(function (o) { return { b: o[0] + '%', t: o[1], sub: (Math.round(base * o[0] / 100 / 10) * 10) + ' points', p: o[0] }; });
+        var wi = myWager == null ? null : [0, 25, 50, 100].indexOf(myWager);
+        h = bar() + handset({ red: 'off', keys: wk, act: 'wager', open: S.open, mine: wi, wager: true, note: 'Place your bet! Category: ' + (S.nextCat || '') });
         break;
       }
       case 'reveal': {

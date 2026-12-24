@@ -61,6 +61,39 @@
       "Our champion is {n}! Bow down! Or carry on with your evening, that's fine too."],
     winTie: ["We have a tie! {names} share the crown. How very festive."]
   };
+  // Vivi Velvet, the co-host, and the two of them bickering
+  var V = {
+    intro: [
+      [['rex', "Gooood evening, and welcome to Hot Button! The only quiz show filmed entirely in your living room! I'm your host, Rex Royale!"], ['vivi', "And I'm Vivi Velvet, the brains of the operation."], ['rex', "She's joking. Mostly."]],
+      [['rex', "Ladies and gentlemen, boys and girls, it's Hot Button! I'm Rex Royale, and the hair is real."], ['vivi', "I'm Vivi Velvet, and I can confirm, the hair is not real."], ['rex', "Vivi! Not on air!"]],
+      [['rex', "Welcome to Hot Button, where the questions are tricky and the host is devastatingly handsome."], ['vivi', "Thank you, Rex. I am, aren't I?"], ['rex', "I meant me."], ['vivi', "I know you did, darling."]],
+      [['vivi', "Good evening, darlings! Welcome to Hot Button. I'm Vivi Velvet."], ['rex', "And I'm Rex Royale! The star of the show."], ['vivi', "He thinks the show is named after his jacket."]]
+    ],
+    lobby: ["Grab your phones, darlings! Scan the code on the screen to join the show.", "Come on in! Scan the code, type your name, and get ready to buzz."],
+    join: ["Ooh, {n}! Love the name. Very quiz champion.", "Hello, {n}! Rex, be nice to this one.", "{n} is here! Now it's a party.", "Welcome, {n}, darling. Don't let Rex distract you."],
+    round: {
+      warm: [[['vivi', "Don't worry, everyone. Rex wrote these ones himself, so they're very easy."], ['rex', "Hey!"]], [['vivi', "Nice and gentle to start. Like Rex's singing voice."]]],
+      quick: [[['vivi', "Speed is everything in this round. Unlike Rex getting ready in the morning."], ['rex', "Perfection takes time, Vivi."]], [['vivi', "Fast fingers, darlings! The slowpokes get crumbs."]]],
+      buzz: [[['vivi', "Ooh, I love this round. The buzzers are so loud."], ['rex', "And so are the wrong answers."]], [['vivi', "Only buzz if you know it, darlings. Rex never does."], ['rex', "I'm the host! I don't need to buzz!"]]],
+      melt: [[['vivi', "The points melt, just like Rex's ice cream on the beach."], ['rex', "That was one time, Vivi."]], [['vivi', "Tick tock, darlings. The points won't wait for you."]]],
+      steal: [[['vivi', "Rex, keep a hand on your wallet."], ['rex', "I don't have a wallet. I have a sequinned pouch."]], [['vivi', "Being the leader is lovely. Until someone pinches your points."]]],
+      allin: [[['vivi', "This is where legends are made, darlings."], ['rex', "Or lost. Mostly lost."]], [['vivi', "Bet big, darlings! Fortune favours the fabulous."]]]
+    },
+    noneRight: ["Rex, I think we broke them.", "Don't worry, darlings. I didn't know that one either. I did. But still.", "Oh dear. Shall we pretend that never happened?"],
+    allRight: ["Too easy! Rex, were you reading from the kids' cards again?", "Everyone got it! I'm so proud, I might cry. Waterproof mascara, darlings."],
+    someRight: ["Ooh, look at {names} go!", "{names}, you clever things!", "Brains AND good looks. Well done, {names}."],
+    buzzWrong: ["Oof. That's going to sting.", "Bless. Brave, but wrong.", "Rex, that was your answer too, wasn't it?"],
+    steal: ["Rex, I told you to hold on to your wallet!", "Cheeky! I love it."],
+    scores: ["Let's check the scoreboard, darlings! {n} is out in front with {p} points.", "Here are the scores! {n} leads the pack with {p} points.", "Ooh, {n} is on top with {p} points. Everyone else, chin up!"],
+    scoresTie: ["It's neck and neck at the top, darlings! Nobody blink."],
+    scoresQuip: [[['rex', "And remember, it's not about winning."], ['vivi', "Rex, it's a quiz show. It's entirely about winning."]], [['rex', "Plenty of points still up for grabs!"]], [['rex', "Anything can happen on Hot Button!"], ['vivi', "Except Rex getting a haircut."]]],
+    winner: [
+      [['rex', "And the winner of tonight's Hot Button is..."], ['vivi', "{n}! Congratulations, darling! You're a Hot Button champion!"], ['rex', "Cue the confetti!"]],
+      [['vivi', "Drum roll please, Rex."], ['rex', "Brrrrrrrr..."], ['vivi', "Our champion is {n}! Take a bow, darling!"]]
+    ],
+    winTie: [[['rex', "We have a tie!"], ['vivi', "{names} share the crown, darlings. How very festive!"]]],
+    bye: [[['rex', "That's all for tonight's Hot Button! I've been Rex Royale."], ['vivi', "And I've been fabulous. Goodnight, darlings!"]]]
+  };
   function fill(s, o) { return s.replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); }
 
   /* ---------- sound ---------- */
@@ -84,31 +117,45 @@
     whoosh: function () { tone(300, 0.5, 'sawtooth', 0.07, 0, 1200); }
   };
 
-  /* ---------- Rex's voice ---------- */
+  /* ---------- Rex and Vivi's voices ---------- */
+  var voices = { rex: null, vivi: null };
+  var FEM = /female|zira|hazel|susan|samantha|karen|moira|tessa|serena|libby|sonia|natasha|aria|jenny|kate|fiona|victoria|allison|ava|emma|olivia|catherine|martha|leah/i;
+  var MALE = /\b(male|daniel|david|george|guy|ryan|arthur|fred|james|thomas|mark|aaron|rishi|oliver|william|brian|eric|tom)\b/i;
   function pickVoice() {
     var vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
     var en = vs.filter(function (v) { return /^en/i.test(v.lang); });
-    voice = en.find(function (v) { return /\b(male|daniel|david|george|guy|ryan|arthur|fred|james|thomas|mark|aaron|rishi)\b/i.test(v.name) && !/female/i.test(v.name); }) ||
-      en.find(function (v) { return /GB|AU|ZA/.test(v.lang); }) || en[0] || null;
+    voices.rex = en.find(function (v) { return MALE.test(v.name) && !/female/i.test(v.name) && /GB|AU|ZA/.test(v.lang); }) ||
+      en.find(function (v) { return MALE.test(v.name) && !/female/i.test(v.name); }) || en.find(function (v) { return /GB|AU|ZA/.test(v.lang); }) || en[0] || null;
+    voices.vivi = en.find(function (v) { return FEM.test(v.name) && /GB|AU|ZA/.test(v.lang); }) || en.find(function (v) { return FEM.test(v.name); }) ||
+      en.find(function (v) { return v !== voices.rex; }) || voices.rex;
   }
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
   var talkIv = null;
-  function mouth(on) {
-    var h = document.querySelector('#tvHost .hostsvg'); clearInterval(talkIv); if (!h) return;
-    if (on) talkIv = setInterval(function () { h.classList.toggle('open'); }, 130); else h.classList.remove('open');
+  function mouth(who, on) {
+    clearInterval(talkIv);
+    ['tvHost', 'tvCo'].forEach(function (id) { var e = document.querySelector('#' + id + ' .hostsvg'); if (e) e.classList.remove('open'); });
+    var h = document.querySelector((who === 'vivi' ? '#tvCo' : '#tvHost') + ' .hostsvg');
+    if (on && h) talkIv = setInterval(function () { h.classList.toggle('open'); }, 130);
+    if (HB.studio) HB.studio.talk(on ? who : null);
   }
-  function say(text) {
-    $('bubble').textContent = text;
+  function say(text, who) {
+    who = who === 'vivi' ? 'vivi' : 'rex';
+    $('bubble').textContent = who === 'rex' ? text : '';
+    $('bubble2').textContent = who === 'vivi' ? text : '';
+    if (HB.studio) HB.studio.caption(who, text);
     return new Promise(function (res) {
-      var est = Math.min(9000, 900 + text.length * 62), done = false, sk;
-      function fin() { if (done) return; done = true; mouth(false); clearInterval(sk); res(); }
-      sk = setInterval(function () { if (skipNow) { skipNow = false; try { speechSynthesis.cancel(); } catch (e) {} fin(); } }, 100);
-      mouth(true);
+      var est = Math.min(9000, 900 + text.length * 62), done = false, sk, minEnd = Date.now() + Math.min(6000, 700 + text.length * 42);
+      // keep the line up long enough to read, even if the voice finishes early or isn't there
+      function fin() { if (done) return; var w = minEnd - Date.now(); if (w > 60 && !skipNow) { mouth(who, false); setTimeout(fin, w); minEnd = 0; return; } done = true; mouth(who, false); clearInterval(sk); res(); }
+      sk = setInterval(function () { if (skipNow) { skipNow = false; minEnd = 0; try { speechSynthesis.cancel(); } catch (e) {} fin(); } }, 100);
+      mouth(who, true);
       if (!muted && window.speechSynthesis && window.SpeechSynthesisUtterance) {
         try {
           speechSynthesis.cancel();
-          var u = new SpeechSynthesisUtterance(text);
-          if (voice) u.voice = voice; u.rate = 1.07; u.pitch = 0.85;
+          var u = new SpeechSynthesisUtterance(text), v = voices[who];
+          if (v) u.voice = v;
+          u.rate = who === 'rex' ? 1.07 : 1.08;
+          u.pitch = who === 'rex' ? 0.8 : (voices.vivi === voices.rex ? 1.45 : 1.15);
           u.onend = fin; u.onerror = fin;
           speechSynthesis.speak(u);
           setTimeout(fin, est + 5000);
@@ -116,6 +163,15 @@
       } else setTimeout(fin, est);
     });
   }
+  // a bit of back-and-forth: a string is Rex; [[who, text], ...] is a conversation
+  async function talk(seq, o) {
+    if (typeof seq === 'string') seq = [['rex', seq]];
+    for (var i = 0; i < seq.length; i++) {
+      await say(fill(seq[i][1], o || {}), seq[i][0]);
+      if (!running && S.phase !== 'lobby' && S.phase !== 'final') return;
+    }
+  }
+  function chance(p) { return Math.random() < p; }
 
   /* ---------- waiting ---------- */
   function timerBar(f) { var i = $('timer').firstElementChild; if (i) i.style.width = Math.max(0, Math.min(1, f)) * 100 + '%'; }
@@ -176,7 +232,7 @@
         var ids = Object.keys(S.players); if (ids.length >= 8) return;
         var usedC = ids.map(function (k) { return S.players[k].ci; }), ci = 0; while (usedC.indexOf(ci) >= 0) ci++;
         S.players[id] = { n: n, ci: ci, score: 0, at: o.at || Date.now() };
-        fixCaptain(); sfx.join(); if (!running) say(fill(pick(L.join), { n: n })); pub();
+        fixCaptain(); sfx.join(); if (!running) { if (chance(0.45)) say(fill(pick(V.join), { n: n }), 'vivi'); else say(fill(pick(L.join), { n: n })); } pub();
       } else { var ch = false; if (P.n !== n) { P.n = n; ch = true; } if (P.away) { P.away = false; ch = true; } if (ch) pub(); }
       return;
     }
@@ -219,7 +275,7 @@
     Object.keys(S.players).forEach(function (id) { S.players[id].score = 0; });
     S.winner = null; S.q = null; S.round = null; S.phase = 'intro'; pub(); sfx.fanfare();
     try {
-      await chk(say(pick(L.intro)));
+      await chk(talk(pick(V.intro)));
       var plan = PLAN[S.len] || PLAN.quick;
       for (var r = 0; r < plan.length; r++) await runRound(plan[r][0], plan[r][1], r, plan.length);
       await finale();
@@ -229,7 +285,8 @@
   async function runRound(kind, count, r, of) {
     S.phase = 'round'; S.round = { k: kind, name: ROUNDS[kind].name, desc: ROUNDS[kind].desc, i: r + 1, of: of }; S.q = null; S.results = {}; pub(); sfx.whoosh();
     await chk(say(pick(L.round[kind])));
-    await chk(sleep(700));
+    if (chance(0.7)) await chk(talk(pick(V.round[kind])));
+    await chk(sleep(500));
     var pre = null;
     if (kind === 'allin') { pre = nextQ(); await wagerPhase(pre); }
     for (var i = 0; i < count; i++) await askQ(kind, i, count, pre);
@@ -281,7 +338,11 @@
     else if (kind !== 'allin' && act.length > 1 && rightIds.length >= act.length) line = pick(L.allRight);
     else line = fill(pick(L.someRight), { names: names(rightIds) });
     await chk(say(line));
-    await chk(sleep(1800));
+    if (kind !== 'allin' && chance(0.3)) {
+      var vq = !rightIds.length ? pick(V.noneRight) : kind === 'steal' ? pick(V.steal) : (act.length > 1 && rightIds.length >= act.length) ? pick(V.allRight) : fill(pick(V.someRight), { names: names(rightIds) });
+      await chk(say(vq, 'vivi'));
+    }
+    await chk(sleep(1500));
   }
   async function buzzQ(right) {
     var left = 15000, winner = null, res = {};
@@ -299,6 +360,7 @@
       res[b] = (res[b] || 0) - 250; apply((function () { var o = {}; o[b] = -250; return o; })());
       S.locked.push(b); S.buzzer = null; sfx.wrong(); pub();
       await chk(say(fill(pick(L.buzzWrong), { n: nm(b) })));
+      if (chance(0.35)) await chk(say(pick(V.buzzWrong), 'vivi'));
       var a = active();
       if (a.every(function (id) { return S.locked.indexOf(id) >= 0; }) || left <= 0) break;
       left = Math.max(left, 6000);
@@ -313,20 +375,26 @@
   async function scoresPhase() {
     S.phase = 'scores'; S.q = null; pub();
     var r = standings(), top = S.players[r[0]];
-    var line = r.length > 1 && S.players[r[1]].score === top.score ? pick(L.tie) : fill(pick(L.leader), { n: top.n, p: top.score });
-    await chk(say(line)); await chk(sleep(2500));
+    var line = r.length > 1 && S.players[r[1]].score === top.score ? pick(V.scoresTie) : fill(pick(V.scores), { n: top.n, p: top.score });
+    await chk(say(line, 'vivi'));
+    if (chance(0.5)) await chk(talk(pick(V.scoresQuip)));
+    await chk(sleep(2000));
   }
   async function finale() {
     var r = standings(), best = S.players[r[0]].score;
     var wins = r.filter(function (id) { return S.players[id].score === best; });
     S.phase = 'final'; S.winner = wins; S.q = null; pub(); sfx.fanfare(); confetti();
-    await say(wins.length > 1 ? fill(pick(L.winTie), { names: names(wins) }) : fill(pick(L.winner), { n: nm(wins[0]) }));
+    await talk(wins.length > 1 ? pick(V.winTie) : pick(V.winner), { n: nm(wins[0]), names: names(wins) });
+    await sleep(1200);
+    await talk(pick(V.bye));
   }
   function toLobby() {
     running = false; skipNow = false; try { speechSynthesis.cancel(); } catch (e) {}
+    Object.keys(S.players).forEach(function (id) { S.players[id].score = 0; });
     S.phase = 'lobby'; S.q = null; S.round = null; S.open = false; S.buzzer = null; S.winner = null; ends = 0; timerBar(0); pub();
-    say(pick(L.lobby));
+    lobbyLine();
   }
+  function lobbyLine() { if (chance(0.5)) say(pick(V.lobby), 'vivi'); else say(pick(L.lobby)); }
 
   /* ---------- drawing the TV ---------- */
   function render() {
@@ -368,7 +436,7 @@
       var q = S.q, rev = S.phase === 'reveal';
       h = '<div class="qcat"><span>' + esc(q.cat) + '</span> Question ' + q.i + ' of ' + q.of + '</div><p class="qtext">' + esc(q.text) + '</p>' +
         '<div class="answers' + (rev ? ' reveal' : '') + '">' + q.ans.map(function (a, k) {
-          return '<div class="ans' + (rev && k === S.correct ? ' right' : '') + '"><span class="k" style="background:' + HB.ACOL[k] + (k === 2 ? ';color:#3b2a00' : '') + '">' + HB.LET[k] + '</span>' + esc(a) + (rev ? '<span class="who">' + pickers(k) + '</span>' : '') + '</div>';
+          return '<div class="ans' + (rev && k === S.correct ? ' right' : '') + '"><span class="k" style="background:' + HB.ACOL[k] + (HB.ADARK[k] ? ';color:#2a1d00' : '') + '">' + HB.LET[k] + '</span>' + esc(a) + (rev ? '<span class="who">' + pickers(k) + '</span>' : '') + '</div>';
         }).join('') + '</div>';
       if (S.phase === 'buzz') h += '<div class="buzzbanner">' + (S.buzzer ? '<span style="color:' + pcol(S.buzzer) + '">' + esc(nm(S.buzzer)) + '</span> buzzed in! Answer on your phone…' : (S.open ? 'Buzzers open! Hit your big red button' : 'Listen carefully…')) + '</div>';
       if (S.phase === 'question' && S.melt != null) h += '<div class="meltnum"><span id="melt">' + S.melt + '</span> points and melting</div>';
@@ -454,10 +522,10 @@
     if (relay) relay.pub('s', null, true);
     code = newRoomCode(); S = fresh(); seen = {}; lastStage = '';
     $('podiums').innerHTML = '';
-    connect(); pub(); say(pick(L.lobby));
+    connect(); pub(); lobbyLine();
   }
   HB.startTV = function () {
-    document.body.className = 'tvmode'; $('home').hidden = true; $('tv').hidden = false; $('tvHost').innerHTML = HB.HOST_SVG;
+    document.body.className = 'tvmode'; $('home').hidden = true; $('tv').hidden = false; $('tvHost').innerHTML = HB.HOST_SVG; $('tvCo').innerHTML = HB.CO_SVG;
     HB.active = true; HB.wake(); audio();
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     var saved = null; try { saved = JSON.parse(HB.store.get('hb-tv') || 'null'); } catch (e) {}
@@ -467,7 +535,7 @@
       S.open = false; S.buzzer = null;
       Object.keys(S.players).forEach(function (id) { seen[id] = Date.now(); });
     } else { code = newRoomCode(); S = fresh(); }
-    connect(); pub(); say(pick(L.lobby));
+    connect(); pub(); lobbyLine();
     setInterval(checkAway, 2000);
   };
 })();
