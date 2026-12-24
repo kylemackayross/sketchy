@@ -14,3 +14,9 @@ It's a single static page (`index.html`), so it runs on GitHub Pages with no ser
 `vendor/mqtt.min.js` is [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.18.1 (MIT licence, see `vendor/MQTT-LICENSE.md`).
 
 To test several players on one computer, open extra tabs with `?as=2`, `?as=3` and so on at the end of the address.
+
+## Hot Button (quiz show)
+
+`quiz/` is a buzzer quiz show for the TV. Open https://kylemackayross.github.io/sketchy/quiz/ on the TV browser and press "This is the TV". Everyone else scans the QR code or types the room code on their phone. The host, Rex Royale, reads the questions out loud. Six round types: Warm Up, Quick Draw, Hot Button (buzz-in), Melting Points, Pickpocket and the All In final.
+
+QR codes use qrcode-generator by Kazuhiko Arase (MIT), in `vendor/qrcode.js`.
